@@ -1,0 +1,48 @@
+{
+  "name": "ridnia",
+  "version": "0.1.0",
+  "description": "Edit your family tree (GEDCOM) by talking to an AI. MCP server, CLI and library.",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/p1v2/ridnia.git" },
+  "type": "module",
+  "keywords": [
+    "genealogy",
+    "family-tree",
+    "mcp",
+    "gedcom",
+    "ai",
+    "cli"
+  ],
+  "bin": {
+    "ridnia": "dist/cli.js"
+  },
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "npm run build && tsc --noEmit",
+    "test": "npm run build && node --test test/*.test.ts",
+    "prepublishOnly": "npm test"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "^2.6.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "^2.6.0",
+    "@types/node": "^22.20.8",
+    "typescript": "^7.1.2"
+  }
+}
