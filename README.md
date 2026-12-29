@@ -24,17 +24,27 @@ Ridnia is an MCP server, a command line tool and a TypeScript library. The AI sa
 **Claude Desktop.** Download `ridnia.mcpb` from the [latest release](https://github.com/p1v2/ridnia/releases/latest) and open it.
 Claude shows what it does and asks for your family tree file.
 
-**Claude Code, Cursor and others.** You need Node.js 20 or newer.
+**Claude Code.** You need Node.js 20 or newer. Claude asks for your family tree file when you install.
 
-```bash
-git clone https://github.com/p1v2/ridnia.git && cd ridnia && npm install && npm run build && npm link
+```
+/plugin install ridnia --marketplace p1v2/ridnia
 ```
 
-```bash
-claude mcp add --scope user ridnia -- ridnia mcp --file ~/family.ged
+**Cursor and other programs.** Add an MCP server. You need Node.js 20 or newer.
+
+```json
+{
+  "mcpServers": {
+    "ridnia": { "command": "npx", "args": ["-y", "ridnia", "mcp", "--file", "/path/to/family.ged"] }
+  }
+}
 ```
 
-In other programs, add `ridnia` with the arguments `mcp --file /path/to/family.ged` as an MCP server.
+**Command line.**
+
+```bash
+npm install -g ridnia
+```
 
 ## Start
 

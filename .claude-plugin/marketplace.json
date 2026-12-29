@@ -1,0 +1,8 @@
+{
+  "name": "ridnia",
+  "description": "Edit your family tree by talking to Claude.",
+  "owner": { "name": "Vitalii Pavliuk" },
+  "plugins": [
+    { "name": "ridnia", "source": "./plugin", "description": "Edit your family tree (GEDCOM) by talking to Claude." }
+  ]
+}

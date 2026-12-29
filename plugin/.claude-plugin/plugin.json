@@ -1,0 +1,41 @@
+{
+  "name": "ridnia",
+  "displayName": "Ridnia: family tree",
+  "version": "0.2.0",
+  "description": "Edit your family tree (GEDCOM) by talking to Claude.",
+  "author": {
+    "name": "Vitalii Pavliuk",
+    "url": "https://www.vitalii.tech"
+  },
+  "homepage": "https://github.com/p1v2/ridnia",
+  "repository": "https://github.com/p1v2/ridnia",
+  "license": "MIT",
+  "keywords": [
+    "genealogy",
+    "family-tree",
+    "gedcom"
+  ],
+  "documentationUrl": "https://github.com/p1v2/ridnia#readme",
+  "supportUrl": "https://github.com/p1v2/ridnia/issues",
+  "privacyPolicyUrl": "https://github.com/p1v2/ridnia#privacy",
+  "userConfig": {
+    "tree_file": {
+      "type": "string",
+      "title": "Family tree file (.ged)",
+      "description": "A GEDCOM file exported from MyHeritage, Ancestry, Gramps or another program. Ridnia changes this file, so give it a copy. A path that does not exist yet starts a new tree.",
+      "default": "~/family.ged"
+    },
+    "show_living": {
+      "type": "boolean",
+      "title": "Show details of living people to the AI",
+      "description": "Off: for people who may be alive, the AI sees only names and relatives, not dates, places or notes.",
+      "default": false
+    },
+    "hide_names": {
+      "type": "boolean",
+      "title": "Hide names of living people too",
+      "description": "On: the AI sees them as \"living aunt of the user\". This wins over the setting above.",
+      "default": false
+    }
+  }
+}

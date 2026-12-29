@@ -1,0 +1,46 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.p1v2/ridnia",
+  "title": "Ridnia: family tree",
+  "description": "Edit your family tree (GEDCOM) by talking to an AI. Local, undoable, keeps living people private.",
+  "repository": {
+    "url": "https://github.com/p1v2/ridnia",
+    "source": "github"
+  },
+  "version": "0.2.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "ridnia",
+      "version": "0.2.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "mcp"
+        }
+      ],
+      "environmentVariables": [
+        {
+          "name": "RIDNIA_FILE",
+          "description": "Path of the GEDCOM file. Defaults to family.ged in the home folder.",
+          "format": "filepath"
+        },
+        {
+          "name": "RIDNIA_SHOW_LIVING",
+          "description": "Set to true to show the AI details of people who may be alive.",
+          "format": "boolean",
+          "default": "false"
+        },
+        {
+          "name": "RIDNIA_HIDE_NAMES",
+          "description": "Set to true to hide the names of people who may be alive too.",
+          "format": "boolean",
+          "default": "false"
+        }
+      ]
+    }
+  ]
+}

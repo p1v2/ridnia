@@ -1,0 +1,17 @@
+{
+  "mcpServers": {
+    "ridnia": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "ridnia@0.2.0",
+        "mcp"
+      ],
+      "env": {
+        "RIDNIA_FILE": "${user_config.tree_file}",
+        "RIDNIA_SHOW_LIVING": "${user_config.show_living}",
+        "RIDNIA_HIDE_NAMES": "${user_config.hide_names}"
+      }
+    }
+  }
+}
