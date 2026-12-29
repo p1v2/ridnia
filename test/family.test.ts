@@ -55,6 +55,18 @@ test('a new file is for its owner only, and an old one keeps its permissions', {
   assert.equal(statSync(f.file).mode & 0o777, 0o644);
 });
 
+test('a change made by another program at the same moment is not lost', () => {
+  const f = fresh();
+  f.change((t) => t.add({ name: 'Я', relation: 'self' }));
+  let calls = 0;
+  f.change((t) => {
+    if (calls++ === 0) new Family(f.file).change((other) => other.add({ name: 'Марія', relation: 'mother' }));
+    return t.add({ name: 'Петро', relation: 'father' });
+  });
+  assert.equal(calls, 2);
+  assert.deepEqual(f.read().all().map((p) => p.name), ['Я', 'Марія', 'Петро']);
+});
+
 test('an old problem does not stop other changes, even under a new name', () => {
   const f = fresh();
   writeFileSync(f.file, '0 HEAD\n0 @I1@ INDI\n1 SEX M\n1 FAMC @F1@\n1 FAMS @F1@\n0 @I2@ INDI\n1 NAME B\n1 FAMC @F1@\n0 @F1@ FAM\n1 HUSB @I1@\n1 CHIL @I1@\n1 CHIL @I2@\n0 TRLR\n');

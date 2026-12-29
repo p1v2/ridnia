@@ -1,7 +1,7 @@
 name: Test
 on:
   push:
-    branches: [main]
+    branches: ['**']
   pull_request:
 permissions:
   contents: read
@@ -37,6 +37,10 @@ jobs:
           node dist/cli.js init "Taras Koval"
           node dist/cli.js add "Mykola Koval" --as "paternal grandfather" --born 1932 --source "Family Bible"
           node dist/cli.js tree | grep "Mykola Koval"
+          node dist/cli.js serve --port 8765 & sleep 2
+          ask() { curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8765/mcp -H 'content-type: application/json' -H 'accept: application/json, text/event-stream' -H "authorization: Bearer $1" -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'; }
+          test "$(ask wrong)" = 401
+          test "$(ask "$(node dist/cli.js key)")" = 200
   packaging:
     runs-on: ubuntu-latest
     steps:

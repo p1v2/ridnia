@@ -1,6 +1,6 @@
 {
   "name": "@p1v2/ridnia",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Edit your family tree (GEDCOM) by talking to an AI. MCP server, CLI and library.",
   "license": "MIT",
   "author": {
@@ -49,6 +49,7 @@
     "prepublishOnly": "npm test"
   },
   "dependencies": {
+    "@modelcontextprotocol/node": "^2.1.3",
     "@modelcontextprotocol/server": "^2.6.0",
     "zod": "^4.6.7"
   },

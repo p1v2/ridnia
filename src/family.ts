@@ -37,7 +37,10 @@ export class Family {
     return this.parse(this.bytes());
   }
 
-  /** Apply a change. If it throws or would break the tree, the file stays as it was. */
+  /**
+   * Apply a change. If it throws or would break the tree, the file stays as it was. If another program changes the file
+   * meanwhile, the change is made again on the new state, so `apply` must do nothing but change the tree it gets.
+   */
   change<T>(apply: (tree: Tree) => T): { result: T; tree: Tree; warnings: string[] } {
     const before = this.bytes();
     const known = new Set(this.parse(before).check().map((p) => p.key));
@@ -46,6 +49,7 @@ export class Family {
     const fresh = tree.check().filter((p) => !known.has(p.key));
     const broken = fresh.filter((p) => p.level === 'error');
     if (broken.length > 0) throw new RidniaError(`Nothing was changed, because this would break the tree: ${broken.map((p) => p.message).join(' ')}`);
+    if (hash(this.bytes()) !== hash(before)) return this.change(apply);
     this.replace(before, tree.toString());
     return { result, tree, warnings: fresh.map((p) => p.message) };
   }
