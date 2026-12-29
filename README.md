@@ -107,4 +107,4 @@ so its provider's privacy terms apply. Use a local model if that matters to you.
 
 ## License
 
-MIT
+MIT © [Vitalii Pavliuk (Віталій Павлюк)](https://vitalii.tech)
