@@ -35,7 +35,7 @@ Claude shows what it does and asks for your family tree file.
 ```json
 {
   "mcpServers": {
-    "ridnia": { "command": "npx", "args": ["-y", "ridnia", "mcp", "--file", "/path/to/family.ged"] }
+    "ridnia": { "command": "npx", "args": ["-y", "@p1v2/ridnia", "mcp", "--file", "/path/to/family.ged"] }
   }
 }
 ```
@@ -43,7 +43,7 @@ Claude shows what it does and asks for your family tree file.
 **Command line.**
 
 ```bash
-npm install -g ridnia
+npm install -g @p1v2/ridnia
 ```
 
 ## Start
@@ -118,7 +118,7 @@ ridnia tree
 ## Library
 
 ```ts
-import { Family } from 'ridnia';
+import { Family } from '@p1v2/ridnia';
 
 const family = new Family('family.ged');
 family.change((tree) => tree.add({ name: 'Mykola Koval', relation: 'paternal grandfather', born: '1932', source: { title: 'Family Bible' } }));

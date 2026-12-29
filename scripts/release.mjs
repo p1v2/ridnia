@@ -7,7 +7,7 @@ import { build } from 'esbuild';
 
 process.chdir(new URL('..', import.meta.url).pathname.replace(/^\/([A-Z]:)/, '$1'));
 const json = (file) => JSON.parse(readFileSync(file, 'utf8'));
-const { version } = json('package.json');
+const { name, version } = json('package.json');
 
 function sync() {
   writeFileSync('src/version.ts', `/** Written by scripts/release.mjs from package.json. */\nexport const VERSION = '${version}';\n`);
@@ -20,10 +20,10 @@ function sync() {
   edit('mcpb/manifest.json', (m) => (m.version = version));
   edit('server.json', (s) => {
     s.version = version;
-    for (const p of s.packages) p.version = version;
+    for (const p of s.packages) Object.assign(p, { identifier: name, version });
   });
   edit('plugin/.claude-plugin/plugin.json', (p) => (p.version = version));
-  edit('plugin/.mcp.json', (m) => (m.mcpServers.ridnia.args = ['-y', `ridnia@${version}`, 'mcp']));
+  edit('plugin/.mcp.json', (m) => (m.mcpServers.ridnia.args = ['-y', `${name}@${version}`, 'mcp']));
 }
 
 async function mcpb() {

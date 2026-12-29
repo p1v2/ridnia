@@ -8,7 +8,7 @@ GEDCOM file, the format that MyHeritage, Ancestry, Gramps and other genealogy pr
 ```
 
 **What it runs.** The plugin starts one local MCP server with `npx`, which downloads the exact version of the
-[ridnia](https://www.npmjs.com/package/ridnia) package named in `.mcp.json` from the npm registry the first time. It needs Node.js 20
+[@p1v2/ridnia](https://www.npmjs.com/package/@p1v2/ridnia) package named in `.mcp.json` from the npm registry the first time. It needs Node.js 20
 or newer. There are no hooks, commands or background jobs.
 
 **What it reads and writes.** Only the family tree file you choose in the settings, and a hidden folder next to it with earlier

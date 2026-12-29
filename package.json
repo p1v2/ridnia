@@ -1,5 +1,5 @@
 {
-  "name": "ridnia",
+  "name": "@p1v2/ridnia",
   "version": "0.2.0",
   "description": "Edit your family tree (GEDCOM) by talking to an AI. MCP server, CLI and library.",
   "license": "MIT",
@@ -34,6 +34,9 @@
   "files": [
     "dist"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "engines": {
     "node": ">=20"
   },

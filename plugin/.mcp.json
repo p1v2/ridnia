@@ -4,7 +4,7 @@
       "command": "npx",
       "args": [
         "-y",
-        "ridnia@0.2.0",
+        "@p1v2/ridnia@0.2.0",
         "mcp"
       ],
       "env": {
