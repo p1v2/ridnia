@@ -37,7 +37,7 @@ jobs:
           node dist/cli.js init "Taras Koval"
           node dist/cli.js add "Mykola Koval" --as "paternal grandfather" --born 1932 --source "Family Bible"
           node dist/cli.js tree | grep "Mykola Koval"
-  versions:
+  packaging:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -47,3 +47,4 @@ jobs:
       - run: npm ci
       - run: node scripts/release.mjs sync
       - run: git diff --exit-code
+      - run: npm run mcpb

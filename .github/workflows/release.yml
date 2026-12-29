@@ -16,6 +16,9 @@ jobs:
       - run: test "v$(node -p 'require("./package.json").version')" = "$GITHUB_REF_NAME"
       - run: npm test
       - run: npm run mcpb
-      - run: gh release create "$GITHUB_REF_NAME" build/ridnia.mcpb --generate-notes --verify-tag
+      # A tag made on the releases page comes with its release; a pushed tag does not have one yet.
+      - run: |
+          gh release view "$GITHUB_REF_NAME" || gh release create "$GITHUB_REF_NAME" --generate-notes --verify-tag
+          gh release upload "$GITHUB_REF_NAME" build/ridnia.mcpb --clobber
         env:
           GH_TOKEN: ${{ github.token }}
