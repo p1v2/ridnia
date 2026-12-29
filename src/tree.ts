@@ -2,8 +2,10 @@ import { dateFromGedcom, dateToGedcom, normalizeDate, yearRange } from './dates.
 import { AmbiguousError, RidniaError } from './errors.ts';
 import { describe, otherFacts } from './facts.ts';
 import { child, childrenOf, Gedcom, makeNode, pointerOf, pointerTo, type Node } from './gedcom.ts';
+import { findLiving } from './living.ts';
 import { isNameless, parseTypedName, readName, showName, writeName, type NameParts } from './names.ts';
 import { bloodName, kindOf, parseRelation, sexOf, withSex, type Step } from './relations.ts';
+import { cite, findSource, listSources, uncite, type SourceInput, type SourceRecord } from './sources.ts';
 
 export type Sex = 'm' | 'f';
 
@@ -36,7 +38,18 @@ export interface Facts {
   died?: string;
   deathplace?: string;
   note?: string;
+  /** Where these facts come from. It is cited for the birth or death given here, or for the person if neither is. */
+  source?: SourceInput;
 }
+
+/** The facts that a source can be cited for. */
+export type Topic = 'birth' | 'death' | 'marriage' | 'person';
+
+/**
+ * What to tell about people who may be alive: everything, only their names and relatives, or not even names.
+ * It changes what is shown and never what is saved.
+ */
+export type LivingRule = 'show' | 'names' | 'hide';
 
 export interface AddInput extends Facts {
   name: string;
@@ -60,6 +73,8 @@ export interface Change {
 
 export interface Problem {
   level: 'error' | 'warning';
+  /** The same for the same problem, even when the people in it are renamed. */
+  key: string;
   message: string;
 }
 
@@ -67,6 +82,8 @@ export interface Relative {
   id: string;
   name: string;
   years?: string;
+  /** Set when details are left out because the person may be alive. */
+  living?: true;
 }
 
 /** A place in the tree: the last person who exists, the missing people on the way, and the final link. */
@@ -91,9 +108,11 @@ interface Index {
   /** Families a person is a child in, the family of birth first. */
   childIn: Map<string, { family: string; pedigree?: string }[]>;
   partnerIn: Map<string, string[]>;
+  /** People who may be alive; worked out when first asked for. */
+  living?: Set<string>;
 }
 
-const PERSON_ORDER = ['NAME', 'SEX', 'BIRT', 'DEAT', 'NOTE', 'FAMC', 'FAMS'];
+const PERSON_ORDER = ['NAME', 'SEX', 'BIRT', 'DEAT', 'NOTE', 'SOUR', 'FAMC', 'FAMS'];
 const FAMILY_ORDER = ['HUSB', 'WIFE', 'MARR', 'CHIL'];
 const EVENT_ORDER = ['TYPE', 'DATE', 'PLAC'];
 /** Lines of a family that only link people or keep the books. */
@@ -106,6 +125,7 @@ const union = (...lists: string[][]) => [...new Set(lists.flat())];
 
 /** A family tree. The GEDCOM document is the tree; this class only knows how to read and change it. */
 export class Tree {
+  living: LivingRule = 'show';
   private readonly doc: Gedcom;
   private cache: Index | undefined;
 
@@ -144,9 +164,10 @@ export class Tree {
     return this.index.people.has(id);
   }
 
+  /** Everything recorded about a person, whatever the rule for the living; use personView for showing. */
   get(id: string): Person {
     const node = this.node(id);
-    const person: Person = { id, otherNames: [], notes: this.noteNodes(id).map((n) => this.noteText(n)), facts: otherFacts(this.doc, node) };
+    const person: Person = { id, otherNames: [], notes: this.noteNodes(id).map((n) => this.noteText(n)), facts: otherFacts(this.doc, node, (x) => this.name(x)) };
 
     const { birth, married, others } = this.names(id);
     const name = this.knownName(id);
@@ -202,6 +223,7 @@ export class Tree {
 
   /** Marriage, divorce and the like of a couple, one line for each. */
   coupleEvents(a: string, b: string): { tag: string; date?: string; place?: string }[] {
+    if (this.isShielded(a) || this.isShielded(b)) return [];
     return this.familiesOf(a).filter((f) => f.partners.includes(b)).flatMap((f) => childrenOf(f.node, 'MARR', 'DIV', 'ENGA').map((e) => {
       const [date, place] = [this.doc.text(child(e, 'DATE')), this.doc.text(child(e, 'PLAC'))];
       return { tag: e.tag, ...(date ? { date: dateFromGedcom(date) } : {}), ...(place ? { place } : {}) };
@@ -209,7 +231,44 @@ export class Tree {
   }
 
   name(id: string): string {
-    return this.knownName(id) ?? this.nameless(id);
+    if (this.knownName(id) === undefined) return this.nameless(id);
+    return this.living === 'hide' && this.isLiving(id) ? this.alias(id) : this.knownName(id)!;
+  }
+
+  /** Whether a person may be alive. Without a word about a death this is judged by the years of the person and their relatives. */
+  isLiving(id: string): boolean {
+    this.index.living ??= findLiving(this.ids().map((x) => {
+      const node = this.node(x);
+      const [birt, deat] = [child(node, 'BIRT'), child(node, 'DEAT')];
+      const [birth, death] = [birt, deat].map((e) => yearRange(dateFromGedcom(this.doc.text(child(e, 'DATE')))));
+      const weddings = this.familiesOf(x).flatMap((f) => childrenOf(f.node, 'MARR')).map((e) => yearRange(dateFromGedcom(this.doc.text(child(e, 'DATE'))))?.max);
+      const sex = this.sex(x);
+      return {
+        id: x,
+        dead: childrenOf(node, 'DEAT', 'BURI', 'CREM', 'PROB').length > 0,
+        ...(sex ? { sex } : {}),
+        ...(birth ? { birth } : {}),
+        ...(death ? { death } : {}),
+        married: weddings.filter((y) => y !== undefined && Number.isFinite(y)) as number[],
+        parents: this.parents(x),
+        children: this.children(x),
+        partners: this.partners(x),
+      };
+    }), new Date().getFullYear());
+    return this.index.living.has(id);
+  }
+
+  /** Whether the details of a person must not be told. */
+  isShielded(id: string): boolean {
+    return this.living !== 'show' && this.isLiving(id);
+  }
+
+  sources(query = ''): SourceRecord[] {
+    const words = sameText(query).split(' ').filter(Boolean);
+    return listSources(this.doc).filter((s) => {
+      const text = sameText([s.id, s.title, s.author, s.archive, s.callNumber].join(' '));
+      return words.every((w) => text.includes(w));
+    });
   }
 
   /** A short label that names the person and carries the id. */
@@ -218,6 +277,7 @@ export class Tree {
   }
 
   relative(id: string): Relative {
+    if (this.isShielded(id)) return { id, name: this.name(id), living: true };
     const { born, died } = this.get(id);
     const years = born || died ? `${born ?? '?'} – ${died ?? ''}`.trim() : undefined;
     return { id, name: this.name(id), ...(years ? { years } : {}) };
@@ -247,7 +307,7 @@ export class Tree {
     }
     if (found.length === 1) return found[0]!.id;
     if (found.length === 0) throw new RidniaError(`Nobody in the tree matches "${wanted}".`);
-    const list = found.slice(0, 10).map((p) => `${this.label(p.id)}${this.get(p.id).born ? `, born ${this.get(p.id).born}` : ''}`).join('; ');
+    const list = found.slice(0, 10).map((p) => this.labelWithBirth(p.id)).join('; ');
     throw new RidniaError(`"${wanted}" fits ${found.length} people; use an id: ${list}${found.length > 10 ? '; …' : ''}.`);
   }
 
@@ -255,6 +315,8 @@ export class Tree {
   find(query = ''): Person[] {
     const words = sameText(query).split(' ').filter(Boolean);
     return this.all().filter((p) => {
+      // Finding a living person by a hidden date would tell the date.
+      if (this.isShielded(p.id)) return words.every((w) => sameText([p.id, ...this.spellings(p)].join(' ')).includes(w));
       const text = sameText([p.id, p.name, p.maiden, p.born, p.birthplace, p.died, p.deathplace, ...p.otherNames, ...p.notes, ...p.facts].join(' '));
       return words.every((w) => text.includes(w));
     });
@@ -262,7 +324,11 @@ export class Tree {
 
   /** What `person` is to `of`, with the path between them. */
   relationship(person: string, of: string): { name?: string; path: string; via: Relative[] } | undefined {
-    const [to, from] = [this.resolve(person), this.resolve(of)];
+    const kin = this.kinship(this.resolve(person), this.resolve(of));
+    return kin && { ...kin, via: kin.via.map((id) => this.relative(id)) };
+  }
+
+  private kinship(to: string, from: string): { name?: string; path: string; via: string[] } | undefined {
     const step = (kind: Step, id: string) => withSex(kind, this.sex(id));
 
     // A birth family counts as an ancestor too: brothers are brothers even when no parent is recorded.
@@ -292,7 +358,7 @@ export class Tree {
       return {
         name: bloodName(up.length - 1, down.length - 1, this.sex(to)),
         path: path.join('.') || 'self',
-        via: [...climbed, ...down.slice(1)].map((id) => this.relative(id)),
+        via: [...climbed, ...down.slice(1)],
       };
     }
 
@@ -300,7 +366,7 @@ export class Tree {
     const seen = new Map<string, { steps: Step[]; ids: string[] }>([[from, { steps: [], ids: [from] }]]);
     for (const [id, { steps, ids }] of seen) {
       if (id === to) {
-        return { ...(steps.length === 1 ? { name: steps[0]! } : {}), path: steps.join('.'), via: ids.map((x) => this.relative(x)) };
+        return { ...(steps.length === 1 ? { name: steps[0]! } : {}), path: steps.join('.'), via: ids };
       }
       const next: [Step, string[]][] = [['partner', this.partners(id)], ['parent', this.parents(id)], ['sibling', this.siblings(id)], ['child', this.children(id)]];
       for (const [kind, people] of next) {
@@ -313,8 +379,8 @@ export class Tree {
   /** Broken links are errors; dates that cannot all be true are warnings. */
   check(): Problem[] {
     const problems: Problem[] = [];
-    const error = (message: string) => problems.push({ level: 'error', message });
-    const warn = (message: string) => problems.push({ level: 'warning', message });
+    const error = (key: string, message: string) => problems.push({ level: 'error', key, message });
+    const warn = (key: string, message: string) => problems.push({ level: 'warning', key, message });
     const { people, families } = this.index;
 
     for (const record of this.doc.records) {
@@ -322,26 +388,27 @@ export class Tree {
         const id = pointerOf(link);
         const isFamily = link.tag === 'FAMC' || link.tag === 'FAMS';
         if (id !== undefined && !(isFamily ? families : people).has(id)) {
-          error(`${record.xref ?? 'The header'} points to ${isFamily ? 'family' : 'person'} "${id}", which is not in the file.`);
+          error(`link ${record.xref} ${link.tag} ${id}`, `${record.xref ?? 'The header'} points to ${isFamily ? 'family' : 'person'} "${id}", which is not in the file.`);
         }
       }
     }
-    for (const f of families.values()) if (f.partners.length > 2) warn(`Family ${f.id} has more than two partners: ${f.partners.map((p) => this.label(p)).join(', ')}.`);
+    for (const f of families.values()) if (f.partners.length > 2) warn(`partners ${f.id}`, `Family ${f.id} has more than two partners: ${f.partners.map((p) => this.label(p)).join(', ')}.`);
 
     const facts = new Map(this.all().map((p) => [p.id, { ...p, birth: yearRange(p.born), death: yearRange(p.died) }]));
     for (const p of facts.values()) {
-      const who = `${p.name ?? this.nameless(p.id)} [${p.id}]`;
-      if (this.isOwnAncestor(p.id)) error(`${who} is their own ancestor.`);
-      if (p.born !== undefined && !p.birth) warn(`${who}: no year in the birth date "${p.born}".`);
-      if (p.died !== undefined && p.died !== 'unknown' && !p.death) warn(`${who}: no year in the death date "${p.died}".`);
-      if (p.birth && p.death && p.death.max < p.birth.min) warn(`${who} died before being born.`);
-      if (p.birth && p.death && p.death.min - p.birth.max > 115) warn(`${who} would have lived more than 115 years.`);
+      const who = this.label(p.id);
+      const quoted = (date: string) => (this.isShielded(p.id) ? '' : ` "${date}"`);
+      if (this.isOwnAncestor(p.id)) error(`ancestor ${p.id}`, `${who} is their own ancestor.`);
+      if (p.born !== undefined && !p.birth) warn(`birth year ${p.id}`, `${who}: no year in the birth date${quoted(p.born)}.`);
+      if (p.died !== undefined && p.died !== 'unknown' && !p.death) warn(`death year ${p.id}`, `${who}: no year in the death date${quoted(p.died)}.`);
+      if (p.birth && p.death && p.death.max < p.birth.min) warn(`died before ${p.id}`, `${who} died before being born.`);
+      if (p.birth && p.death && p.death.min - p.birth.max > 115) warn(`age ${p.id}`, `${who} would have lived more than 115 years.`);
       if (!p.birth) continue;
       for (const id of this.parents(p.id)) {
         const parent = facts.get(id)!;
-        if (parent.birth && p.birth.max - parent.birth.min < 12) warn(`${this.label(id)} would be younger than 12 when ${who} was born.`);
-        else if (parent.birth && p.birth.min - parent.birth.max > (parent.sex === 'f' ? 60 : 90)) warn(`${this.label(id)} looks too old to be a parent of ${who}.`);
-        if (parent.death && p.birth.min - parent.death.max > (parent.sex === 'f' ? 0 : 1)) warn(`${who} was born after ${this.label(id)} died.`);
+        if (parent.birth && p.birth.max - parent.birth.min < 12) warn(`young ${id} ${p.id}`, `${this.label(id)} would be younger than 12 when ${who} was born.`);
+        else if (parent.birth && p.birth.min - parent.birth.max > (parent.sex === 'f' ? 60 : 90)) warn(`old ${id} ${p.id}`, `${this.label(id)} looks too old to be a parent of ${who}.`);
+        if (parent.death && p.birth.min - parent.death.max > (parent.sex === 'f' ? 0 : 1)) warn(`posthumous ${id} ${p.id}`, `${who} was born after ${this.label(id)} died.`);
       }
     }
     return problems;
@@ -361,7 +428,7 @@ export class Tree {
     const wanted = [facts.name, ...(facts.maiden ? [showName({ ...parseTypedName(facts.name), surname: facts.maiden })] : [])].map(sameText);
     const same = this.all().filter((p) => this.spellings(p).some((n) => wanted.includes(n)));
     if (same.length > 0 && !input.allowSameName) {
-      const who = same.map((p) => `${this.label(p.id)}${p.born ? `, born ${p.born}` : ''}`).join('; ');
+      const who = same.map((p) => this.labelWithBirth(p.id)).join('; ');
       throw new RidniaError(
         `Somebody with this name is already in the tree: ${who}. If it is the same person, update or link them. ` +
           'If it is a namesake, add again and allow the same name.',
@@ -371,7 +438,9 @@ export class Tree {
     if (of === undefined || !relation) {
       const id = this.create(facts);
       if (self) this.setMe(id);
-      return { person: id, placeholders: [], notes: self ? [] : [`${this.label(id)} is not linked to anyone yet.`] };
+      const change: Change = { person: id, placeholders: [], notes: self ? [] : [`${this.label(id)} is not linked to anyone yet.`] };
+      this.citeFacts(id, facts, change);
+      return change;
     }
 
     const spot = this.chooseSpot(of, relation, facts.sex || undefined);
@@ -390,6 +459,7 @@ export class Tree {
       change.person = this.create({ ...facts, ...(sex ? { sex } : {}) });
       this.attach(last, anchor, change.person, change, input.coParent);
     }
+    this.citeFacts(change.person, facts, change);
     this.noteGaps(change);
     return change;
   }
@@ -440,19 +510,52 @@ export class Tree {
     if (kids.length > 0) {
       throw new RidniaError(`${this.label(x)} and ${this.label(y)} are the parents of ${kids.map((k) => this.label(k)).join(', ')}. Unlink the child from the wrong parent instead.`);
     }
-    const lost = couples.flatMap((f) => f.node.children.filter((c) => !BARE_FAMILY.has(c.tag)).map((c) => describe(this.doc, c)));
+    const isPrivate = this.isShielded(x) || this.isShielded(y);
+    const tell = (c: Node) => {
+      const text = describe(this.doc, c, (id) => this.name(id));
+      return isPrivate ? text.slice(0, text.indexOf(':')) : text;
+    };
+    const lost = couples.flatMap((f) => f.node.children.filter((c) => !BARE_FAMILY.has(c.tag)).map(tell));
     couples.forEach((f) => this.removeRecord(f.id));
     return lost;
   }
 
-  update(person: string, facts: Facts & { me?: boolean; editNote?: { number: number; text: string } }): string {
+  update(person: string, facts: Facts & { me?: boolean; editNote?: { number: number; text: string } }): Change {
     const id = this.resolve(person);
     const clean = this.cleanFacts(facts);
     if (clean.name === '') throw new RidniaError('A name cannot be cleared; remove the person instead.');
+    const change: Change = { person: id, placeholders: [], notes: [] };
+    for (const [topic, tag, date, place] of [['birth', 'BIRT', clean.born, clean.birthplace], ['death', 'DEAT', clean.died, clean.deathplace]] as const) {
+      const event = child(this.node(id), tag);
+      const isChanged = (date && dateFromGedcom(this.doc.text(child(event, 'DATE'))) !== date) || (place && this.doc.text(child(event, 'PLAC')) !== place);
+      if (isChanged && childrenOf(event, 'SOUR').length > 0) {
+        change.notes.push(`The ${topic} already had a source, cited for what was recorded before. Check that it supports the change, or remove it.`);
+      }
+    }
     this.write(id, clean);
+    this.citeFacts(id, clean, change);
     if (facts.editNote) this.editNote(id, facts.editNote.number, facts.editNote.text);
     if (facts.me) this.setMe(id);
-    return id;
+    return change;
+  }
+
+  /** Say where something already recorded comes from. For a marriage, `partner` tells which one. */
+  addSource(person: string, about: Topic, source: SourceInput, partner?: string): Change {
+    const id = this.resolve(person);
+    const change: Change = { person: id, placeholders: [], notes: [] };
+    this.citeFor(about, this.factNode(id, about, partner), source, change);
+    this.stamp(this.node(id));
+    return change;
+  }
+
+  /** Take a source away from a fact. The source stays in the file for other facts. */
+  removeSource(person: string, about: Topic, source: string, partner?: string): Change {
+    const id = this.resolve(person);
+    const found = findSource(this.doc, { title: source });
+    if (found === undefined) throw new RidniaError(`There is no source "${source}" in the file.`);
+    if (!uncite(this.doc, this.factNode(id, about, partner), found)) throw new RidniaError(`Source ${found} is not cited for the ${about} of ${this.label(id)}.`);
+    this.stamp(this.node(id));
+    return { person: id, placeholders: [], notes: [] };
   }
 
   /** Remove a person and every link to them. Returns the people who lost a link. */
@@ -675,6 +778,40 @@ export class Tree {
     }
   }
 
+  private citeFacts(id: string, facts: Facts, change: Change): void {
+    if (!facts.source) return;
+    const topics: Topic[] = [];
+    if (facts.born || facts.birthplace) topics.push('birth');
+    if (facts.died || facts.deathplace) topics.push('death');
+    for (const topic of topics.length > 0 ? topics : (['person'] as const)) this.citeFor(topic, this.factNode(id, topic), facts.source, change);
+  }
+
+  private citeFor(topic: Topic, fact: Node, source: SourceInput, change: Change): void {
+    const title = source.title.trim();
+    if (!title) throw new RidniaError('A source needs a title.');
+    if (/^@?S\d+@?$/.test(title) && findSource(this.doc, { title }) === undefined) throw new RidniaError(`There is no source ${title} in the file. Give its title to add it.`);
+    const isNew = findSource(this.doc, source) === undefined;
+    const id = cite(this.doc, fact, { ...source, title });
+    const name = this.sources().find((s) => s.id === id)!.title;
+    change.notes.push(`Cited ${isNew ? 'a new source' : 'a source already in the file'} for the ${topic}: ${name} [${id}].`);
+  }
+
+  /** The line that a source for this topic belongs under. */
+  private factNode(id: string, about: Topic, partner?: string): Node {
+    const person = this.node(id);
+    if (about === 'person') return person;
+    if (about !== 'marriage') {
+      const event = child(person, about === 'birth' ? 'BIRT' : 'DEAT');
+      if (!event) throw new RidniaError(`Nothing is recorded about the ${about} of ${this.label(id)} yet. Record it and give the source with it.`);
+      return event;
+    }
+    const other = partner === undefined ? undefined : this.resolve(partner);
+    const weddings = this.familiesOf(id).filter((f) => other === undefined || f.partners.includes(other)).flatMap((f) => childrenOf(f.node, 'MARR'));
+    if (weddings.length === 0) throw new RidniaError(`No marriage of ${this.label(id)}${other ? ` and ${this.label(other)}` : ''} is recorded in the file.`);
+    if (weddings.length > 1) throw new RidniaError(`${this.label(id)} has several marriages. Name the partner.`);
+    return weddings[0]!;
+  }
+
   private agreeSex(who: string, a: Sex | undefined, b: Sex | undefined): Sex | undefined {
     if (a && b && a !== b) throw new RidniaError(`${who} is recorded as ${a === 'm' ? 'male' : 'female'}, which does not fit this place in the tree.`);
     return a ?? b;
@@ -692,6 +829,7 @@ export class Tree {
       if (input.sex !== 'm' && input.sex !== 'f' && input.sex !== '') throw new RidniaError('Sex must be m or f.');
       facts.sex = input.sex;
     }
+    if (input.source) facts.source = input.source;
     return facts;
   }
 
@@ -722,6 +860,20 @@ export class Tree {
     return this.knownName(id) === undefined;
   }
 
+  /** Who a person is without telling the name: "(living aunt of the user)". */
+  private alias(id: string): string {
+    const me = this.me;
+    if (id === me) return '(the user)';
+    const kin = me === undefined ? undefined : this.kinship(id, me);
+    if (!kin) return '(living person)';
+    return `(living ${kin.name ?? kin.path.split('.').toReversed().join(' of the ')} of the user)`;
+  }
+
+  private labelWithBirth(id: string): string {
+    const born = this.isShielded(id) ? undefined : this.get(id).born;
+    return `${this.label(id)}${born ? `, born ${born}` : ''}`;
+  }
+
   /** Who an unnamed person is, in words: "(unnamed father of Taras Koval)". */
   private nameless(id: string, depth = 0): string {
     const role = (m: string, f: string, x: string) => (this.sex(id) === 'm' ? m : this.sex(id) === 'f' ? f : x);
@@ -733,7 +885,8 @@ export class Tree {
     ];
     const known = near.find(([, other]) => other !== undefined && !this.isUnnamed(other)) ?? near.find(([, other]) => other !== undefined);
     if (!known || depth > 3) return '(name unknown)';
-    const other = this.knownName(known[1]!) ?? this.nameless(known[1]!, depth + 1).replace(/^\(unnamed (.*)\)$/, 'the $1');
+    const next = known[1]!;
+    const other = (this.isUnnamed(next) ? this.nameless(next, depth + 1) : this.name(next)).replace(/^\((?:unnamed |living |the )(.*)\)$/, 'the $1');
     return `(unnamed ${known[0]} of ${other})`;
   }
 

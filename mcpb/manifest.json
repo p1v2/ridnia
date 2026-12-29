@@ -1,0 +1,127 @@
+{
+  "manifest_version": "0.3",
+  "name": "ridnia",
+  "display_name": "Ridnia: family tree",
+  "version": "0.2.0",
+  "description": "Edit your family tree (GEDCOM) by talking to Claude.",
+  "long_description": "Say \"add my grandfather Mykola, born 1932\" and he is added in the right place. Ridnia works on a GEDCOM file, the format that MyHeritage, Ancestry, Gramps and other genealogy programs share, and changes only the lines it has to. Sources can be cited, every change can be undone, and details of people who may be alive are not shown to the AI unless you allow it. Ridnia runs on your computer and makes no network requests of its own.",
+  "author": {
+    "name": "Vitalii Pavliuk",
+    "url": "https://www.vitalii.tech"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/p1v2/ridnia.git"
+  },
+  "homepage": "https://github.com/p1v2/ridnia",
+  "support": "https://github.com/p1v2/ridnia/issues",
+  "license": "MIT",
+  "keywords": [
+    "genealogy",
+    "family tree",
+    "gedcom"
+  ],
+  "server": {
+    "type": "node",
+    "entry_point": "server/ridnia.mjs",
+    "mcp_config": {
+      "command": "node",
+      "args": [
+        "${__dirname}/server/ridnia.mjs",
+        "mcp"
+      ],
+      "env": {
+        "RIDNIA_FILE": "${user_config.tree_file}",
+        "RIDNIA_SHOW_LIVING": "${user_config.show_living}",
+        "RIDNIA_HIDE_NAMES": "${user_config.hide_names}"
+      }
+    }
+  },
+  "user_config": {
+    "tree_file": {
+      "type": "file",
+      "title": "Family tree file (.ged)",
+      "description": "A GEDCOM file exported from MyHeritage, Ancestry, Gramps or another program. Ridnia changes this file, so choose a copy. Leave it as it is to start a new tree.",
+      "required": false,
+      "default": "${HOME}/family.ged"
+    },
+    "show_living": {
+      "type": "boolean",
+      "title": "Show details of living people to the AI",
+      "description": "Off: for people who may be alive, the AI sees only names and relatives, not dates, places or notes.",
+      "required": false,
+      "default": false
+    },
+    "hide_names": {
+      "type": "boolean",
+      "title": "Hide names of living people too",
+      "description": "On: the AI sees them as \"living aunt of the user\". This wins over the setting above.",
+      "required": false,
+      "default": false
+    }
+  },
+  "tools": [
+    {
+      "name": "find_people",
+      "description": "Search the tree by name, place, year or words in notes."
+    },
+    {
+      "name": "get_person",
+      "description": "Show what is recorded about one person and their close family."
+    },
+    {
+      "name": "show_tree",
+      "description": "Draw ancestors or descendants."
+    },
+    {
+      "name": "relationship",
+      "description": "Tell what one person is to another."
+    },
+    {
+      "name": "add_person",
+      "description": "Add a relative by what they are to somebody in the tree."
+    },
+    {
+      "name": "update_person",
+      "description": "Change facts about a person."
+    },
+    {
+      "name": "link_people",
+      "description": "Connect two people who are in the tree."
+    },
+    {
+      "name": "unlink_people",
+      "description": "Remove a wrong link between two people."
+    },
+    {
+      "name": "remove_person",
+      "description": "Delete a person and all links to them."
+    },
+    {
+      "name": "find_sources",
+      "description": "List the sources in the file."
+    },
+    {
+      "name": "add_source",
+      "description": "Say where a recorded fact comes from."
+    },
+    {
+      "name": "remove_source",
+      "description": "Take a source away from a fact."
+    },
+    {
+      "name": "undo",
+      "description": "Take back the last change."
+    }
+  ],
+  "compatibility": {
+    "platforms": [
+      "darwin",
+      "win32",
+      "linux"
+    ],
+    "runtimes": {
+      "node": ">=20.0.0"
+    }
+  }
+}

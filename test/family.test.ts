@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { appendFileSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, chmodSync, existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -44,4 +44,20 @@ test('an old UTF-16 file is read, becomes UTF-8 when changed, and undo brings ba
   assert.match(readFileSync(f.file, 'utf8'), /1 CHAR UTF-8\r\n.*Петро \/Коваль\/\r\n1 BIRT\r\n2 DATE 1958\r\n0 TRLR/s);
   f.undo();
   assert.deepEqual(readFileSync(f.file), bytes);
+});
+
+test('a new file is for its owner only, and an old one keeps its permissions', { skip: process.platform === 'win32' }, () => {
+  const f = fresh();
+  f.change((t) => t.add({ name: 'Я', relation: 'self' }));
+  assert.equal(statSync(f.file).mode & 0o777, 0o600);
+  chmodSync(f.file, 0o644);
+  f.change((t) => t.add({ name: 'Петро', relation: 'father' }));
+  assert.equal(statSync(f.file).mode & 0o777, 0o644);
+});
+
+test('an old problem does not stop other changes, even under a new name', () => {
+  const f = fresh();
+  writeFileSync(f.file, '0 HEAD\n0 @I1@ INDI\n1 SEX M\n1 FAMC @F1@\n1 FAMS @F1@\n0 @I2@ INDI\n1 NAME B\n1 FAMC @F1@\n0 @F1@ FAM\n1 HUSB @I1@\n1 CHIL @I1@\n1 CHIL @I2@\n0 TRLR\n');
+  f.change((t) => t.update('I1', { name: 'Петро' }));
+  assert.match(readFileSync(f.file, 'utf8'), /1 NAME Петро/);
 });

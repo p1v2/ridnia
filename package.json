@@ -1,10 +1,16 @@
 {
   "name": "ridnia",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Edit your family tree (GEDCOM) by talking to an AI. MCP server, CLI and library.",
   "license": "MIT",
-  "author": { "name": "Vitalii Pavliuk", "url": "https://www.vitalii.tech" },
-  "repository": { "type": "git", "url": "git+https://github.com/p1v2/ridnia.git" },
+  "author": {
+    "name": "Vitalii Pavliuk",
+    "url": "https://www.vitalii.tech"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/p1v2/ridnia.git"
+  },
   "type": "module",
   "keywords": [
     "genealogy",
@@ -29,12 +35,14 @@
     "dist"
   ],
   "engines": {
-    "node": ">=22.18"
+    "node": ">=20"
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "npm run build && tsc --noEmit",
     "test": "npm run build && node --test test/*.test.ts",
+    "mcpb": "npm run build && node scripts/release.mjs mcpb",
+    "version": "node scripts/release.mjs sync && git add -A",
     "prepublishOnly": "npm test"
   },
   "dependencies": {
@@ -44,6 +52,10 @@
   "devDependencies": {
     "@modelcontextprotocol/client": "^2.6.0",
     "@types/node": "^22.20.8",
+    "esbuild": "^0.28.2",
     "typescript": "^7.1.2"
-  }
+  },
+  "mcpName": "io.github.p1v2/ridnia",
+  "bugs": "https://github.com/p1v2/ridnia/issues",
+  "homepage": "https://github.com/p1v2/ridnia#readme"
 }

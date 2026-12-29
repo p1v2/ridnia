@@ -20,10 +20,10 @@ const call = async (name: string, args: Record<string, unknown> = {}) => {
 };
 
 test('a whole conversation over MCP', async () => {
-  assert.equal((await client.listTools()).tools.length, 10);
+  assert.equal((await client.listTools()).tools.length, 13);
   assert.match(client.getInstructions() ?? '', /family tree/);
 
-  assert.match((await call('add_person', { name: 'Микола', relation: 'grandfather' })).text, /empty.*relation "self"/);
+  assert.match((await call('add_person', { name: 'Микола', relation: 'grandfather' })).text, /empty.*relation "self".*\n.*no file at .*family\.ged yet/);
   await call('add_person', { name: 'Тарас Коваль', relation: 'self', sex: 'm' });
 
   const unclear = await call('add_person', { name: 'Микола Коваль', relation: 'grandfather' });
@@ -43,6 +43,11 @@ test('a whole conversation over MCP', async () => {
   ]);
   assert.equal(JSON.parse((await call('find_people')).text).total, 5);
   assert.match((await call('show_tree')).text, /father: Петро.*\n.*father: Микола/);
+
+  const cited = await call('update_person', { person: 'Ганна', died: '1901', source: { title: 'Метрична книга', page: 'арк. 7' } });
+  assert.match(cited.text, /death source: Метрична книга \[S1\]; арк\. 7/);
+  assert.equal(JSON.parse((await call('find_sources')).text).sources[0].cited, 1);
+  await call('undo');
 
   await call('undo');
   assert.equal(JSON.parse((await call('find_people')).text).total, 4);

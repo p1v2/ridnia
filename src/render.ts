@@ -8,15 +8,23 @@ export interface PersonView extends Relative {
   partners: Relative[];
   children: Relative[];
   siblings: Relative[];
+  /** What is recorded but not told, because the person may be alive. */
+  hidden?: string[];
   /** Adoptive, foster and other parents, when the file has them next to the birth family. */
   otherParents?: (Relative & { relation: string })[];
   otherChildren?: Relative[];
 }
 
-/** A person with the people right next to them. Empty facts are left out. */
+/** A person with the people right next to them. Empty facts are left out, and so are hidden ones, by name only. */
 export function personView(tree: Tree, ref?: string): PersonView {
   const id = tree.resolve(ref);
   const { id: _, name: _name, otherNames, notes, facts, ...fields } = tree.get(id);
+  const told = {
+    ...fields,
+    ...(otherNames.length > 0 ? { otherNames } : {}),
+    ...(notes.length > 0 ? { notes } : {}),
+    ...(facts.length > 0 ? { facts } : {}),
+  };
   const kin = tree.me !== undefined && tree.me !== id && tree.has(tree.me) ? tree.relationship(id, tree.me) : undefined;
   const otherParents = tree.otherParents(id).map((p) => ({ ...tree.relative(p.id), relation: p.relation }));
   const otherChildren = tree.otherChildren(id).map((c) => tree.relative(c));
@@ -25,10 +33,7 @@ export function personView(tree: Tree, ref?: string): PersonView {
     ...tree.relative(id),
     ...(tree.me === id ? { me: true } : {}),
     ...(kin ? { relationToMe: kin.name ?? kin.path } : {}),
-    ...fields,
-    ...(otherNames.length > 0 ? { otherNames } : {}),
-    ...(notes.length > 0 ? { notes } : {}),
-    ...(facts.length > 0 ? { facts } : {}),
+    ...(tree.isShielded(id) ? { hidden: Object.entries(told).flatMap(([key, value]) => (key === 'sex' ? [] : [Array.isArray(value) ? `${key} (${value.length})` : key])) } : told),
     parents: people(tree.parents(id)),
     partners: tree.partners(id).map((p) => ({ ...tree.relative(p), ...coupleFacts(tree, id, p) })),
     children: people(tree.children(id)),

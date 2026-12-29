@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { RidniaError } from './errors.ts';
 import { decodeGedcom } from './gedcom.ts';
-import { Tree } from './tree.ts';
+import { Tree, type LivingRule } from './tree.ts';
 
 const KEEP = 100;
 const SNAPSHOT = /^(\d+)-([0-9a-f]{12})\.ged$/;
@@ -12,11 +12,11 @@ const hash = (data: string | Uint8Array) => createHash('sha256').update(data).di
 
 /** RIDNIA_FILE, else family.ged in the current folder if there is one, else family.ged in the home folder. */
 export function defaultFile(): string {
-  if (process.env.RIDNIA_FILE) return process.env.RIDNIA_FILE;
+  const chosen = process.env.RIDNIA_FILE?.trim();
+  // An installer that got no answer may leave its placeholder, "${...}", in place of a path.
+  if (chosen && !chosen.includes('${')) return chosen;
   return existsSync('family.ged') ? 'family.ged' : join(homedir(), 'family.ged');
 }
-
-const parse = (bytes: Uint8Array) => Tree.parse(decodeGedcom(bytes));
 
 /**
  * A tree in a GEDCOM file. Every call reads the file again, so edits made by other programs in between are never lost,
@@ -24,23 +24,26 @@ const parse = (bytes: Uint8Array) => Tree.parse(decodeGedcom(bytes));
  */
 export class Family {
   readonly file: string;
+  private readonly living: LivingRule;
 
-  constructor(file = defaultFile()) {
-    const path = resolve(file);
+  /** `living` says what the trees and messages tell about people who may be alive. It does not change what is saved. */
+  constructor(file = defaultFile(), options: { living?: LivingRule } = {}) {
+    const path = resolve(file.replace(/^~(?=$|[\\/])/, homedir()));
     this.file = existsSync(path) ? realpathSync(path) : path;
+    this.living = options.living ?? 'show';
   }
 
   read(): Tree {
-    return parse(this.bytes());
+    return this.parse(this.bytes());
   }
 
   /** Apply a change. If it throws or would break the tree, the file stays as it was. */
   change<T>(apply: (tree: Tree) => T): { result: T; tree: Tree; warnings: string[] } {
     const before = this.bytes();
-    const known = new Set(parse(before).check().map((p) => p.message));
-    const tree = parse(before);
+    const known = new Set(this.parse(before).check().map((p) => p.key));
+    const tree = this.parse(before);
     const result = apply(tree);
-    const fresh = tree.check().filter((p) => !known.has(p.message));
+    const fresh = tree.check().filter((p) => !known.has(p.key));
     const broken = fresh.filter((p) => p.level === 'error');
     if (broken.length > 0) throw new RidniaError(`Nothing was changed, because this would break the tree: ${broken.map((p) => p.message).join(' ')}`);
     this.replace(before, tree.toString());
@@ -57,7 +60,7 @@ export class Family {
     }
     const path = join(this.historyDir, last.name);
     const previous = readFileSync(path);
-    const [now, then] = [parse(current), parse(previous)];
+    const [now, then] = [this.parse(current), this.parse(previous)];
     if (previous.length === 0) rmSync(this.file);
     else this.write(previous);
     rmSync(path);
@@ -96,13 +99,20 @@ export class Family {
     for (const old of snapshots.slice(0, Math.max(0, snapshots.length + 1 - KEEP))) rmSync(join(this.historyDir, old.name));
   }
 
+  private parse(bytes: Uint8Array): Tree {
+    const tree = Tree.parse(decodeGedcom(bytes));
+    tree.living = this.living;
+    return tree;
+  }
+
   private bytes(): Uint8Array {
     return existsSync(this.file) ? readFileSync(this.file) : new Uint8Array();
   }
 
   private write(text: string | Uint8Array): void {
     const temporary = `${this.file}.${process.pid}.tmp`;
-    writeFileSync(temporary, text);
+    // A family file is private, so a new one is for its owner only, and an old one keeps its permissions.
+    writeFileSync(temporary, text, { mode: existsSync(this.file) ? statSync(this.file).mode & 0o777 : 0o600 });
     renameSync(temporary, this.file);
   }
 }

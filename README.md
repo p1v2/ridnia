@@ -16,43 +16,32 @@ Ridnia is an MCP server, a command line tool and a TypeScript library. The AI sa
 - If a request fits two places, nothing is written. The AI gets the exact choices and asks you.
 - A change that would break the tree, such as somebody becoming their own ancestor, is refused. Odd dates are reported.
 - Every change can be undone.
+- Facts can carry their source, down to the archive reference and page.
+- Details of people who may be alive are held back from the AI.
 
-## Start
+## Install
 
-Not on npm yet, so build it first (Node.js 22.18 or newer):
+**Claude Desktop.** Download `ridnia.mcpb` from the [latest release](https://github.com/p1v2/ridnia/releases/latest) and open it.
+Claude shows what it does and asks for your family tree file.
+
+**Claude Code, Cursor and others.** You need Node.js 20 or newer.
 
 ```bash
 git clone https://github.com/p1v2/ridnia.git && cd ridnia && npm install && npm run build && npm link
 ```
 
-**With a tree you already have.** Export GEDCOM from MyHeritage, Ancestry, Gramps or another program, save it as
-`~/family.ged`, and say who you are:
-
 ```bash
-ridnia update "Your Name" --me
+claude mcp add --scope user ridnia -- ridnia mcp --file ~/family.ged
 ```
 
-**From nothing:**
+In other programs, add `ridnia` with the arguments `mcp --file /path/to/family.ged` as an MCP server.
 
-```bash
-ridnia init "Your Name"
-```
+## Start
 
-Then connect your AI. For Claude Code:
+**With a tree you already have.** Export GEDCOM from MyHeritage, Ancestry, Gramps or another program and give Ridnia a copy.
+Then tell the AI who you are: "I am Taras Koval, find me in the tree".
 
-```bash
-claude mcp add ridnia -- ridnia mcp
-```
-
-For Claude Desktop, Cursor and other MCP clients:
-
-```json
-{
-  "mcpServers": {
-    "ridnia": { "command": "ridnia", "args": ["mcp", "--file", "/path/to/family.ged"] }
-  }
-}
-```
+**From nothing.** Say "start my family tree, I am Taras Koval, born 1990".
 
 Now say "add my mother Olena, born 1962 in Lviv", tell a longer family story, or ask "who is Hanna to me?".
 
@@ -72,7 +61,39 @@ Dates are typed as `1932`, `1932-05`, `1932-05-12`, `~1932`, `before 1932`, `aft
 The file is `--file`, else `RIDNIA_FILE`, else `./family.ged`, else `~/family.ged`. Earlier versions, for undo, are in a hidden
 `.family.ged.history` folder next to it.
 
+## Sources
+
+Say where a fact comes from, and it is cited:
+
+> Mykola was born on 12 May 1890, old style. Parish register of Veremiivka, TsDIAK, fond 127, opys 1012, sprava 345, folio 12v.
+
+Ridnia writes a GEDCOM source with its archive and reference, and cites it for the birth with the page. The same book is described
+once however often you use it. If you change a date that already had a source, you are told to check whether it still holds.
+
+## Living people
+
+An AI service sees everything its tools return. So by default Ridnia does not return the dates, places, notes and sources of people
+who may be alive, only their names and how they are related. The AI knows that something is recorded, but not what.
+
+- Hide names too with `ridnia mcp --hide-names`: the AI sees "living aunt of the user". Names you say yourself still work.
+- Show everything with `ridnia mcp --show-living`.
+- In Claude Desktop these are two switches in the settings of the extension.
+
+Somebody counts as living until a death is recorded, or until they would be 110. Where years are missing, relatives' years are used,
+and in doubt the person counts as living.
+
+This is about what Ridnia tells. It cannot hide what you type yourself, or what the notes and sources of a dead person say about the
+living. An AI that can open files, such as Claude Code, could also read the family file directly. Forbid that in
+`~/.claude/settings.json`, which covers the usual ways of reading a file though not every one:
+
+```json
+{ "permissions": { "deny": ["Read(~/family.ged)", "Read(~/.family.ged.history/**)"] } }
+```
+
 ## Command line
+
+The command line runs on your computer and shows everything.
+
 
 `ridnia --help` lists everything. Relations work in English and Ukrainian:
 
@@ -90,20 +111,23 @@ ridnia tree
 import { Family } from 'ridnia';
 
 const family = new Family('family.ged');
-family.change((tree) => tree.add({ name: 'Mykola Koval', relation: 'paternal grandfather', born: '1932' }));
+family.change((tree) => tree.add({ name: 'Mykola Koval', relation: 'paternal grandfather', born: '1932', source: { title: 'Family Bible' } }));
 ```
 
 ## Privacy
 
-Ridnia makes no network requests. The AI you connect does see what it reads from the tree, including living relatives,
-so its provider's privacy terms apply. Use a local model if that matters to you.
+Ridnia makes no network requests, collects nothing, and keeps the tree and its earlier versions only on your computer. What its tools
+return goes to the AI you connect, under that provider's terms. See [Living people](#living-people) for what is held back.
 
 ## Limits
 
-- Ridnia writes names, sex, births, deaths, notes and family links. It shows everything else but cannot change it yet, including
-  weddings, occupations, sources and photos.
+- Ridnia writes names, sex, births, deaths, notes, sources and family links. It shows everything else but cannot change it yet,
+  including weddings, occupations and photos.
 - Adoptive and foster parents in the file are shown. New ones cannot be added yet.
-- No sync with FamilySearch or MyHeritage. To bring changes back there, upload the file.
+- No sync with FamilySearch or MyHeritage. MyHeritage [makes a new tree](https://www.myheritage.com/help/en/articles/12851241-can-i-move-my-family-tree-from-one-family-site-to-another)
+  from an uploaded file and does not update the old one, so once you use Ridnia, your file is the main tree and the site is a copy.
+- Old-style (Julian) dates are written as GEDCOM asks. MyHeritage has been [reported](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/284)
+  to leave them empty on import.
 
 ## Author
 

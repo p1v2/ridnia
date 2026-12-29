@@ -168,11 +168,11 @@ export class Gedcom {
     this.changed = true;
   }
 
-  /** Add a record after the last one of its kind, or else after the last person, or before the end of the file. */
+  /** Add a record after the last one of its kind. The first family goes after the people, anything else at the end of the file. */
   addRecord(tag: string, xref: string): Node {
     const node: Node = { level: 0, tag, value: '', xref, children: [] };
     let at = this.records.findLastIndex((r) => r.tag === tag);
-    if (at === -1) at = this.records.findLastIndex((r) => r.tag === 'INDI');
+    if (at === -1 && tag === 'FAM') at = this.records.findLastIndex((r) => r.tag === 'INDI');
     if (at === -1) at = this.records.findLastIndex((r) => r.tag !== 'TRLR');
     this.records.splice(at + 1, 0, node);
     this.byXref = undefined;

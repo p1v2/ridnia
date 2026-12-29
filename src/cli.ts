@@ -3,7 +3,9 @@ import { parseArgs } from 'node:util';
 import { RidniaError } from './errors.ts';
 import { Family, defaultFile } from './family.ts';
 import { drawTree, personView } from './render.ts';
-import type { Change, Facts, Relative, Tree } from './tree.ts';
+import type { SourceInput } from './sources.ts';
+import type { Change, Facts, Relative, Topic, Tree } from './tree.ts';
+import { VERSION } from './version.ts';
 
 const HELP = `ridnia — your family tree in a GEDCOM file
 
@@ -21,10 +23,18 @@ const HELP = `ridnia — your family tree in a GEDCOM file
   ridnia kin <who> [who]                         what the first is to the second
   ridnia check                                   look for broken links and odd dates
 
+  ridnia sources [words]                         list the sources in the file
+  ridnia cite <who> --about birth --source "…"   say where a recorded fact comes from
+  ridnia uncite <who> --about birth --source "…" take a source away from a fact
+
   ridnia mcp                                     serve the tree to an AI over MCP (stdio)
+         --show-living                           let the AI see details of people who may be alive
+         --hide-names                            hide their names from it too
 
 Facts:   --name --maiden --sex m|f --born --birthplace --died --deathplace --note
-Also:    --with who (the other parent of a new child), --same-name (allow a namesake)
+Source:  --source title --author --archive --call-number --page --quote --url
+         given with add or update, or for cite, --about birth|death|marriage|person
+Also:    --with who (the other parent of a new child, or the partner in a marriage), --same-name (allow a namesake)
 File:    --file path, or RIDNIA_FILE, or ./family.ged, or ~/family.ged
          Works with a file from MyHeritage, Ancestry, Gramps and others: point to it and say who you are
          with ridnia update "Your Name" --me
@@ -40,6 +50,8 @@ function main(): void {
     allowPositionals: true,
     options: {
       as: text, of: text, with: text, 'same-name': flag, me: flag, force: flag, down: flag, depth: text, file: text, help: { ...flag, short: 'h' },
+      about: text, source: text, author: text, archive: text, 'call-number': text, page: text, quote: text, url: text,
+      'show-living': flag, 'hide-names': flag, version: { ...flag, short: 'v' },
       name: text, maiden: text, sex: text, born: text, birthplace: text, died: text, deathplace: text, note: text,
     },
   }) as { values: Record<string, string | boolean | undefined>; positionals: string[] };
@@ -47,6 +59,7 @@ function main(): void {
   const value = (key: string) => o[key] as string | undefined;
 
   const [command, ...args] = positionals;
+  if (o.version) return console.log(VERSION);
   if (o.help || command === undefined || command === 'help') return console.log(HELP);
   const arg = (index: number, what: string): string => {
     const a = args[index];
@@ -58,6 +71,19 @@ function main(): void {
   const facts = Object.fromEntries(
     ['name', 'maiden', 'sex', 'born', 'birthplace', 'died', 'deathplace', 'note'].flatMap((k) => (o[k] === undefined ? [] : [[k, value(k)]])),
   ) as Facts;
+  const source = value('source') === undefined ? undefined : (Object.fromEntries(
+    [['title', 'source'], ['author'], ['archive'], ['callNumber', 'call-number'], ['page'], ['quote'], ['url']].flatMap(([key, option = key]) => (o[option!] === undefined ? [] : [[key, value(option!)]])),
+  ) as unknown as SourceInput);
+  if (source) facts.source = source;
+  const topic = (): Topic => {
+    const about = value('about');
+    if (about !== 'birth' && about !== 'death' && about !== 'marriage' && about !== 'person') throw new RidniaError('Say what the source is about: --about birth, death, marriage or person.');
+    return about;
+  };
+  const cited = (): SourceInput => {
+    if (!source) throw new RidniaError('Name the source: --source "title".');
+    return source;
+  };
 
   switch (command) {
     case 'init': {
@@ -82,8 +108,21 @@ function main(): void {
     }
     case 'update': {
       const { result, tree, warnings } = family.change((t) => t.update(arg(0, 'a person'), { ...facts, me: o.me === true }));
-      return report('Updated', tree, { person: result, placeholders: [], notes: [] }, warnings);
+      return report('Updated', tree, result, warnings);
     }
+    case 'cite': {
+      const { result, tree, warnings } = family.change((t) => t.addSource(arg(0, 'a person'), topic(), cited(), value('with')));
+      return report('Updated', tree, result, warnings);
+    }
+    case 'uncite': {
+      const { result, tree, warnings } = family.change((t) => t.removeSource(arg(0, 'a person'), topic(), cited().title, value('with')));
+      return report('Updated', tree, result, warnings);
+    }
+    case 'sources':
+      for (const s of family.read().sources(args.join(' '))) {
+        console.log(`${[s.title, s.author, s.archive, s.callNumber].filter(Boolean).join('; ')} [${s.id}], cited ${s.cited}×`);
+      }
+      return;
     case 'remove': {
       const { result, tree } = family.change((t) => t.remove(arg(0, 'a person')));
       console.log(`Removed ${result.removed}.`);
@@ -123,10 +162,15 @@ function main(): void {
       if (problems.some((p) => p.level === 'error')) process.exitCode = 1;
       return;
     }
-    case 'mcp':
+    case 'mcp': {
+      // Installers pass their checkboxes as variables. When both are ticked, the stricter one wins.
+      const ticked = (variable: string) => /^(true|1|yes|on)$/i.test(process.env[variable]?.trim() ?? '');
+      const hideNames = o['hide-names'] === true || ticked('RIDNIA_HIDE_NAMES');
+      const showLiving = o['show-living'] === true || ticked('RIDNIA_SHOW_LIVING');
       // Loaded only here, so that the other commands start fast.
-      void import('./mcp.ts').then(({ serve }) => serve(family));
+      void import('./mcp.ts').then(({ serve }) => serve(family.file, hideNames ? 'hide' : showLiving ? 'show' : 'names'));
       return;
+    }
     default:
       throw new RidniaError(`Unknown command "${command}". See ridnia --help.`);
   }

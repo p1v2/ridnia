@@ -1,10 +1,12 @@
+import { existsSync } from 'node:fs';
 import { McpServer } from '@modelcontextprotocol/server';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { z } from 'zod';
 import { RidniaError } from './errors.ts';
 import { Family } from './family.ts';
 import { drawTree, personView } from './render.ts';
-import type { Change, Tree } from './tree.ts';
+import type { Change, LivingRule, Tree } from './tree.ts';
+import { VERSION } from './version.ts';
 
 const INSTRUCTIONS = `Ridnia edits the user's family tree in a GEDCOM file, the format genealogy programs share. Act on plain requests such as "add my grandfather Mykola, born 1932" with a single add_person call.
 
@@ -13,9 +15,32 @@ const INSTRUCTIONS = `Ridnia edits the user's family tree in a GEDCOM file, the 
 - People missing in between are created without a name. Do not ask for them first; mention them afterwards.
 - When a call answers that a request is ambiguous or that the name already exists, do not guess: ask the user, then repeat with one of the offered choices.
 - Record only what the user or a source said. Never invent names, dates or places, and never complete a surname from a relative's: "his sister Hanna" is just "Hanna".
-- A note is for stories, occupations, sources and doubts. Do not repeat there what the relation or another field already says.
+- When the user names where a fact comes from, a document, an archive or a relative who told it, pass it as source in the same call, with the archive reference and page if given. For a fact already recorded use add_source. A source is described once: find_sources shows the ones in the file. Never cite something the user did not mention.
+- A note is for stories, occupations and doubts. Do not repeat there what the relation or another field already says.
 - Write names in the script the user writes in, never transliterated, and in the basic form: "додай діда Миколу Коваля" is the name "Микола Коваль". Mark the surname with slashes: "Микола /Коваль/", "Степан Петрович //" when the surname is not known.
 - Pass on the notes and warnings in a result when they matter. undo takes back the last change.`;
+
+/** What is said about people who may be alive, for each rule. */
+const LIVING: Record<LivingRule, string> = {
+  show: '',
+  names: `
+- The user has chosen not to send you details of people who may be alive. For them you see the name and relatives, and "hidden" lists what else is recorded. You can still save new facts about them. If the user asks for a hidden detail, say that it is hidden by this setting; do not look for it in the file with other tools.
+- Somebody without a date of death counts as living until 110. When the user says that a person has died, record died, "unknown" if the date is not known.`,
+  hide: `
+- The user has chosen not to send you anything about people who may be alive, not even their names. You see them as "(living aunt of the user)" and "hidden" lists what is recorded. You can still use a name the user tells you and save new facts. If the user asks for something hidden, say that it is hidden by this setting; do not look for it in the file with other tools.
+- Somebody without a date of death counts as living until 110. When the user says that a person has died, record died, "unknown" if the date is not known.`,
+};
+
+const source = z.object({
+  title: z.string().describe('What the source is called, such as "Метрична книга, с. Вереміївка, народження 1890" or "Розповідь тітки Ганни", or the id of one in the file, such as "S3".'),
+  author: z.string().optional(),
+  archive: z.string().optional().describe('The archive, library or person who keeps it.'),
+  callNumber: z.string().optional().describe('The archive reference: "ф. 127, оп. 1012, спр. 345".'),
+  page: z.string().optional().describe('Where in it the fact stands: "арк. 12 зв., запис 7".'),
+  quote: z.string().optional().describe('The words of the source, exactly as written.'),
+  url: z.string().optional().describe('Address of the scan or page.'),
+});
+const about = z.enum(['birth', 'death', 'marriage', 'person']).describe('The fact it supports; "person" for the person as a whole.');
 
 const facts = {
   sex: z.enum(['m', 'f']).optional().describe('Only needed when the relation does not tell.'),
@@ -24,13 +49,16 @@ const facts = {
   birthplace: z.string().optional(),
   died: z.string().optional().describe('Same formats as born, or "unknown" for somebody who died on a date nobody knows.'),
   deathplace: z.string().optional(),
-  note: z.string().optional().describe('Anything else worth keeping: stories, occupation, sources, doubts. Added next to the notes already there.'),
+  note: z.string().optional().describe('Anything else worth keeping: stories, occupation, doubts. Added next to the notes already there.'),
+  source: source.optional().describe('Where the facts in this call come from. Cited for the birth or death given in the call, or for the person if neither is.'),
 };
 const ref = (what: string) => z.string().describe(`${what}: an id, "me", or a name that fits one person.`);
 const relation = 'father, mother, son, daughter, brother, sister, husband, wife, grandfather, "maternal aunt", great-grandmother, or a path such as mother.brother.son';
 
-export function createServer(family = new Family()): McpServer {
-  const server = new McpServer({ name: 'ridnia', version: '0.1.0' }, { instructions: INSTRUCTIONS });
+/** Serve a family file. The details of people who may be alive are held back unless `living` says otherwise. */
+export function createServer(file?: string, living: LivingRule = 'names'): McpServer {
+  const family = new Family(file, { living });
+  const server = new McpServer({ name: 'ridnia', version: VERSION }, { instructions: INSTRUCTIONS + LIVING[living] });
   const read = { readOnlyHint: true, openWorldHint: false };
   const write = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
 
@@ -41,7 +69,8 @@ export function createServer(family = new Family()): McpServer {
       return { content: [{ type: 'text' as const, text: typeof value === 'string' ? value : JSON.stringify(value, null, 1) }] };
     } catch (e) {
       if (!(e instanceof RidniaError)) throw e;
-      return { isError: true, content: [{ type: 'text' as const, text: e.message }] };
+      const missing = existsSync(family.file) ? '' : `\nThere is no file at ${family.file} yet; adding the first person creates it. If the user already has a tree, ridnia is set up with the wrong path.`;
+      return { isError: true, content: [{ type: 'text' as const, text: e.message + missing }] };
     }
   };
   const changed = (tree: Tree, change: Change, warnings: string[]) => ({
@@ -119,7 +148,7 @@ export function createServer(family = new Family()): McpServer {
     annotations: { ...write, idempotentHint: true },
   }, ({ person, ...input }) => reply(() => {
     const { result, tree, warnings } = family.change((t) => t.update(person, input));
-    return changed(tree, { person: result, placeholders: [], notes: [] }, warnings);
+    return changed(tree, result, warnings);
   }));
 
   server.registerTool('link_people', {
@@ -151,6 +180,30 @@ export function createServer(family = new Family()): McpServer {
     annotations: { ...write, destructiveHint: true },
   }, ({ person }) => reply(() => family.change((t) => t.remove(person)).result));
 
+  server.registerTool('find_sources', {
+    description: 'List the sources described in the file, with the archive reference and how often each is cited.',
+    inputSchema: z.object({ query: z.string().optional().describe('Words from the title, author, archive or reference.') }),
+    annotations: read,
+  }, ({ query }) => reply(() => ({ sources: family.read().sources(query) })));
+
+  server.registerTool('add_source', {
+    description: 'Say where a fact that is already recorded comes from. A source with the same title and reference is used again.',
+    inputSchema: z.object({ person: ref('Whose fact'), about, source, partner: ref('For a marriage, the other one').optional() }),
+    annotations: write,
+  }, (input) => reply(() => {
+    const { result, tree, warnings } = family.change((t) => t.addSource(input.person, input.about, input.source, input.partner));
+    return changed(tree, result, warnings);
+  }));
+
+  server.registerTool('remove_source', {
+    description: 'Take a source away from one fact. The source itself stays in the file.',
+    inputSchema: z.object({ person: ref('Whose fact'), about, source: z.string().describe('Id or title of the source.'), partner: ref('For a marriage, the other one').optional() }),
+    annotations: { ...write, destructiveHint: true },
+  }, (input) => reply(() => {
+    const { result, tree, warnings } = family.change((t) => t.removeSource(input.person, input.about, input.source, input.partner));
+    return changed(tree, result, warnings);
+  }));
+
   server.registerTool('undo', {
     description: 'Take back the last change. Call again to go further back.',
     inputSchema: z.object({}),
@@ -160,6 +213,6 @@ export function createServer(family = new Family()): McpServer {
   return server;
 }
 
-export function serve(family?: Family): void {
-  serveStdio(() => createServer(family));
+export function serve(file?: string, living?: LivingRule): void {
+  serveStdio(() => createServer(file, living));
 }

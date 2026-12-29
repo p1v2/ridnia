@@ -75,7 +75,7 @@ test('everything in the file can be read', () => {
   const t = Tree.parse(SAMPLE);
   const petro = personView(t, 'Петро');
   assert.equal(petro.born, '~1958');
-  assert.deepEqual(petro.facts, ['birth source: Метрична книга; арк. 12', 'occupation: інженер', 'media: Петро на заводі; https://example.com/petro.jpg', 'source: Метрична книга']);
+  assert.deepEqual(petro.facts, ['birth source: Метрична книга [S1]; арк. 12', 'occupation: інженер', 'media: Петро на заводі; https://example.com/petro.jpg', 'source: Метрична книга [S1]; "Запис Повіт\tПолтавський 12 дворів, 3 хати"']);
   assert.deepEqual(petro.partners, [{ id: 'I500002', name: 'Олена Коваль', years: '? – unknown', married: '1985-09-07, Львів' }]);
   const olena = t.get(t.resolve('Олена Бойко'));
   assert.deepEqual([olena.maiden, olena.sex, olena.died], ['Бойко', 'f', 'unknown']);
