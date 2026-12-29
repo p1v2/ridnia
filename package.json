@@ -41,7 +41,7 @@
     "node": ">=20"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "node -e \"fs.rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json",
     "typecheck": "npm run build && tsc --noEmit",
     "test": "npm run build && node --test test/*.test.ts",
     "mcpb": "npm run build && node scripts/release.mjs mcpb",
