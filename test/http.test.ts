@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
-import { createKey, Family, readKey, serveHttp } from '../dist/index.js';
+import { Apps, createKey, Family, readKey, serveHttp } from '../dist/index.js';
 
 delete process.env.RIDNIA_KEY;
 const dir = mkdtempSync(join(tmpdir(), 'ridnia-'));
@@ -18,7 +18,7 @@ let url: string;
 before(async () => {
   createKey(keyFile);
   new Family(file).change((t) => t.add({ name: 'Тарас Коваль', relation: 'self', born: '1990' }));
-  server = await serveHttp({ file, port: 0, key: () => readKey(keyFile), log: (line) => log.push(line) });
+  server = await serveHttp({ file, port: 0, key: () => readKey(keyFile), apps: new Apps(join(dir, 'apps.json')), log: (line) => log.push(line) });
   url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/mcp`;
 });
 after(() => server.close().closeAllConnections());
@@ -69,7 +69,7 @@ test('without the right key nothing is told', async () => {
 });
 
 test('other addresses do not exist, with or without the key', async () => {
-  for (const path of ['/', '/mcp/', '/.well-known/oauth-protected-resource', '/family.ged']) {
+  for (const path of ['/', '/mcp/', '/.well-known/openid-configuration', '/family.ged', '/token', '/register']) {
     assert.equal((await fetch(new URL(path, url), { headers: { authorization: `Bearer ${readKey(keyFile)}` } })).status, 404, path);
   }
 });

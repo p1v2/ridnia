@@ -1,11 +1,10 @@
-# Your tree from a phone, claude.ai and Claude Duet
+# Your tree from ChatGPT, Claude, a phone and other computers
 
-Claude on the web, on a phone and in Claude Duet calls tools from Anthropic's servers, so it cannot start a program on your computer.
-`ridnia serve` offers the tree over a network instead, to those who have a secret key. You need a computer that is always on, such as
-a Raspberry Pi.
+Apps on the web and on a phone call tools from their own servers, so they cannot start a program on your computer. `ridnia serve`
+offers the tree over a network instead, to those you let in. You need a computer that is always on, such as a Raspberry Pi.
 
 ```
-Claude ── https + key ──▶ tunnel ──▶ ridnia serve (your computer only) ──▶ family.ged
+ChatGPT, Claude, Cursor… ── https ──▶ tunnel ──▶ ridnia serve (your computer only) ──▶ family.ged
 ```
 
 ## 1. Run it
@@ -39,7 +38,7 @@ systemctl --user enable --now ridnia && sudo loginctl enable-linger "$USER"
 
 ## 2. Give it an https address
 
-Claude needs a public https address on the standard port. Ridnia speaks plain http, so something has to stand in front of it. Do not
+Apps need a public https address on the standard port. Ridnia speaks plain http, so something has to stand in front of it. Do not
 use `--host 0.0.0.0` with an open port on the router: the key and the tree would travel unprotected.
 
 **Tailscale Funnel** is a good fit. It is encrypted all the way to your computer, and Tailscale
@@ -59,39 +58,69 @@ Check from another network that strangers are turned away. This has to print `40
 curl -s -o /dev/null -w '%{http_code}\n' https://raspberrypi.example.ts.net/mcp
 ```
 
-## 3. Connect Claude
+## 3. Connect an app
 
-Show the key:
+Give the app the address `https://raspberrypi.example.ts.net/mcp`. There are two ways in, and you need only one.
+
+**Sign in (OAuth).** The app opens a page of your own Ridnia that says who is asking. Type the secret key there once, and the app gets
+access of its own, which you can take back without disturbing the others. This is what apps on the web expect:
+
+| App | Where |
+|---|---|
+| ChatGPT | Add a custom MCP server and choose **OAuth** |
+| Claude, Claude Desktop and phone | Settings → **Connectors** → add a custom connector |
+| Claude Code | `claude mcp add --transport http ridnia https://…/mcp`, then `claude mcp login ridnia` |
+| Others | Look for "MCP server" or "custom connector" and an address |
+
+**Give it the key.** Programs that have a file for their settings can send the key with every request. For Cursor, for example, in
+`~/.cursor/mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "ridnia": { "url": "https://raspberrypi.example.ts.net/mcp", "headers": { "Authorization": "Bearer ${env:RIDNIA_KEY}" } }
+  }
+}
+```
+
+This command shows the key:
 
 ```bash
 ridnia key
 ```
 
-In Claude, open the settings, then **Connectors**, and add a custom connector:
-
-- **URL:** `https://raspberrypi.example.ts.net/mcp`
-- **Sign-in:** API key, sent as **Authorization: Bearer**. If that is not offered, choose **No sign-in** and under **Request headers**
-  add `authorization` with the value `Bearer `, a space, and the key.
-
-Never put the key in the address. Ridnia does not accept it there, because addresses end up in logs.
-
-**Claude Code** on another computer:
-
-```bash
-claude mcp add --scope user --transport http ridnia https://raspberrypi.example.ts.net/mcp --header "Authorization: Bearer YOUR_KEY"
-```
+Never choose "no authentication", and never put the key in the address: Ridnia accepts neither.
 
 **Claude Duet** runs on your Claude account, and Anthropic says that
 [connectors set up in Claude carry over](https://support.claude.com/en/articles/17631495-get-started-with-claude-duet). It does not
 say so about custom connectors in particular, and Duet is not available in every country.
 
+## Who has access
+
+```bash
+ridnia apps
+```
+
+```bash
+ridnia apps --remove chatgpt.com
+```
+
+- An app that was not used for 90 days has to ask again.
+- If the key leaks, `ridnia key --new` replaces it and shuts out every app and program at once.
+
 ## Safety
 
-- Whoever has the key can read and change the tree. If it leaks, `ridnia key --new` replaces it at once. Then remove the connector in
-  Claude and add it again with the new key.
+- **Type the key only on a page at your own address**, and only when you have just started connecting an app. The page shows where the
+  access goes. If you do not know that address, do not allow it.
+- Whoever has the key, or is let in, can read and change the tree. Every change can be undone, but keep a copy of the file on another
+  computer as well.
 - Details of people who may be alive are held back here too. `--hide-names` and `--show-living` work as with `ridnia mcp`.
-- Ask Claude to confirm before it changes anything: in the settings of the connector, leave the tools that write on "ask".
-- Every change can be undone, but keep a copy of the file on another computer as well.
-- To shut out everyone but Anthropic on a proxy of your own, allow only its
-  [published addresses](https://platform.claude.com/docs/en/api/ip-addresses). All its customers share them, so the key is still needed.
+- Each company you let in sees the parts of the tree its AI reads, under its own terms.
+- Ridnia makes no network requests, with one exception: when you allow an app that introduces itself by a web address, that address is
+  read once to check where the app may be sent back to.
+- If the proxy in front does not pass on the name it was called by, give it with `--public-url https://tree.example.com`.
 - In a container, give the key as the variable `RIDNIA_KEY`, at least 32 characters long.
+
+For developers: Ridnia is its own OAuth 2.1 authorization server, as described in the
+[MCP specification](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization), with PKCE, client ID metadata
+documents, dynamic registration, resource indicators and rotating refresh tokens.

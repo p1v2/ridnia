@@ -46,8 +46,8 @@ Claude shows what it does and asks for your family tree file.
 npm install -g @p1v2/ridnia
 ```
 
-**Claude on a phone, claude.ai and Claude Duet.** Run `ridnia serve` on a computer that is always on, such as a Raspberry Pi. It offers
-the tree over the network to those who have a secret key. See [the guide](https://github.com/p1v2/ridnia/blob/main/docs/remote.md).
+**ChatGPT, claude.ai, a phone, Claude Duet.** Run `ridnia serve` on a computer that is always on, such as a Raspberry Pi. It offers the
+tree over the network to the apps you let in, by signing in or with a secret key. See [the guide](https://github.com/p1v2/ridnia/blob/main/docs/remote.md).
 
 ## Start
 
@@ -129,9 +129,10 @@ family.change((tree) => tree.add({ name: 'Mykola Koval', relation: 'paternal gra
 
 ## Privacy
 
-Ridnia makes no network requests, collects nothing, listens on a network only if you run `ridnia serve`, and keeps the tree and its
-earlier versions only on your computer. What its tools return goes to the AI you connect, under that provider's terms. See
-[Living people](#living-people) for what is held back.
+Ridnia collects nothing and keeps the tree and its earlier versions only on your computer. It makes no network requests, and listens on
+a network only if you run `ridnia serve`, which makes
+[one kind of request](https://github.com/p1v2/ridnia/blob/main/docs/remote.md#safety). What its tools return goes to the AI you
+connect, under that provider's terms. See [Living people](#living-people) for what is held back.
 
 ## Limits
 

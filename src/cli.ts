@@ -5,8 +5,11 @@ import { parseArgs } from 'node:util';
 import { RidniaError } from './errors.ts';
 import { Family, defaultFile } from './family.ts';
 import { drawTree, personView } from './render.ts';
+import { Apps } from './apps.ts';
+import type { HttpOptions } from './http.ts';
+import { createKey, defaultKeyFile, readKey } from './key.ts';
 import type { SourceInput } from './sources.ts';
-import type { Change, Facts, LivingRule, Relative, Topic, Tree } from './tree.ts';
+import type { Change, Facts, Relative, Topic, Tree } from './tree.ts';
 import { VERSION } from './version.ts';
 
 const HELP = `ridnia — your family tree in a GEDCOM file
@@ -33,7 +36,9 @@ const HELP = `ridnia — your family tree in a GEDCOM file
          --show-living                           let the AI see details of people who may be alive
          --hide-names                            hide their names from it too
   ridnia serve [--port 8765] [--host 127.0.0.1]  serve it over a network, to those who have the key
-  ridnia key [--new]                             show the key, or make a new one
+         --public-url https://tree.example.com   its public address, if the proxy in front does not pass it on
+  ridnia key [--new]                             show the key, or make a new one, which shuts everybody out
+  ridnia apps [--remove <name>]                  list the apps you let in, or take access back
 
 Facts:   --name --maiden --sex m|f --born --birthplace --died --deathplace --note
 Source:  --source title --author --archive --call-number --page --quote --url
@@ -55,7 +60,7 @@ function main(): void {
     options: {
       as: text, of: text, with: text, 'same-name': flag, me: flag, force: flag, down: flag, depth: text, file: text, help: { ...flag, short: 'h' },
       about: text, source: text, author: text, archive: text, 'call-number': text, page: text, quote: text, url: text,
-      port: text, host: text, new: flag,
+      port: text, host: text, 'public-url': text, new: flag, remove: text,
       'show-living': flag, 'hide-names': flag, version: { ...flag, short: 'v' },
       name: text, maiden: text, sex: text, born: text, birthplace: text, died: text, deathplace: text, note: text,
     },
@@ -179,27 +184,42 @@ function main(): void {
       else {
         const port = Number(value('port') ?? 8765);
         if (!Number.isInteger(port) || port < 0 || port > 65535) throw new RidniaError('--port must be a number from 0 to 65535.');
-        startHttp(family.file, living, value('host') ?? '127.0.0.1', port).catch(fail);
+        startHttp({ file: family.file, living, host: value('host') ?? '127.0.0.1', port, ...(value('public-url') ? { url: value('public-url')! } : {}) }).catch(fail);
       }
       return;
     }
     case 'key':
-      import('./http.ts').then(({ createKey, readKey }) => console.log(o.new ? createKey() : readKey())).catch(fail);
+      if (!o.new) return console.log(readKey());
+      console.log(createKey());
+      for (const app of new Apps().list()) new Apps().remove(app.id);
       return;
+    case 'apps': {
+      const apps = new Apps();
+      const which = value('remove');
+      if (which !== undefined) {
+        const gone = apps.remove(which);
+        if (gone.length === 0) throw new RidniaError(`No app called "${which}" was let in. "ridnia apps" lists them.`);
+        return console.log(`Took back the access of ${gone.map((a) => a.name).join(', ')}.`);
+      }
+      const all = apps.list();
+      for (const a of all) console.log(`${a.name} [${a.id}], allowed ${a.since}, last used ${a.used}`);
+      if (all.length === 0) console.log('No app has been let in. Programs that use the key itself are not listed.');
+      return;
+    }
     default:
       throw new RidniaError(`Unknown command "${command}". See ridnia --help.`);
   }
 }
 
-async function startHttp(file: string, living: LivingRule, host: string, port: number): Promise<void> {
-  const { createKey, defaultKeyFile, serveHttp } = await import('./http.ts');
+async function startHttp(options: HttpOptions & { file: string }): Promise<void> {
+  const { serveHttp } = await import('./http.ts');
   if (!process.env.RIDNIA_KEY?.trim() && !existsSync(defaultKeyFile())) {
     createKey();
     console.error(`Made a secret key in ${defaultKeyFile()}. Show it with: ridnia key`);
   }
-  const server = await serveHttp({ file, living, host, port, log: (text) => console.error(`${new Date().toISOString()} ${text}`) });
+  const server = await serveHttp({ ...options, log: (text) => console.error(`${new Date().toISOString()} ${text}`) });
   const address = server.address() as AddressInfo;
-  console.error(`Serving ${file} at http://${address.family === 'IPv6' ? `[${address.address}]` : address.address}:${address.port}/mcp`);
+  console.error(`Serving ${options.file} at http://${address.family === 'IPv6' ? `[${address.address}]` : address.address}:${address.port}/mcp`);
   if (!/^(127\.|::1$)/.test(address.address)) {
     console.error('Other computers can connect, and plain http sends the key and the tree unprotected. Put https in front of it.');
   }

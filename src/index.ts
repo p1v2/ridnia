@@ -4,4 +4,6 @@ export { Tree, type AddInput, type Change, type Facts, type LivingRule, type Per
 export type { SourceInput, SourceRecord } from './sources.ts';
 export { drawTree, personView, type Direction, type PersonView } from './render.ts';
 export { createServer } from './mcp.ts';
-export { createKey, readKey, serveHttp, type HttpOptions } from './http.ts';
+export { serveHttp, type HttpOptions } from './http.ts';
+export { createKey, readKey } from './key.ts';
+export { Apps, type App } from './apps.ts';
