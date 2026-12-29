@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "Edit your family tree (GEDCOM) by talking to an AI. MCP server, CLI and library.",
   "license": "MIT",
-  "author": { "name": "Vitalii Pavliuk", "url": "https://vitalii.tech" },
+  "author": { "name": "Vitalii Pavliuk", "url": "https://www.vitalii.tech" },
   "repository": { "type": "git", "url": "git+https://github.com/p1v2/ridnia.git" },
   "type": "module",
   "keywords": [

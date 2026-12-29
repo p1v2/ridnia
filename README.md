@@ -105,6 +105,11 @@ so its provider's privacy terms apply. Use a local model if that matters to you.
 - Adoptive and foster parents in the file are shown. New ones cannot be added yet.
 - No sync with FamilySearch or MyHeritage. To bring changes back there, upload the file.
 
+## Author
+
+[Vitalii Pavliuk](https://www.vitalii.tech) (Віталій Павлюк), backend engineer and AI researcher.
+[Telegram](https://t.me/pavliuk96) · [LinkedIn](https://www.linkedin.com/in/vitalii-pavliuk/) · [GitHub](https://github.com/p1v2)
+
 ## License
 
-MIT © [Vitalii Pavliuk (Віталій Павлюк)](https://vitalii.tech)
+[MIT](LICENSE)
