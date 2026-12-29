@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { chmodSync, mkdtempSync, readFileSync, statSync } from 'node:fs';
-import type { Server } from 'node:http';
+import { request, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -74,9 +74,18 @@ test('other addresses do not exist, with or without the key', async () => {
   }
 });
 
-test('a request that is too large is refused', async () => {
-  const r = await fetch(url, { method: 'POST', body: JSON.stringify({ junk: 'a'.repeat(2 * 1024 * 1024) }), headers: { ...json, authorization: `Bearer ${readKey(keyFile)}` } });
-  assert.equal(r.status, 413);
+test('a request that is too large is refused before it is sent', async () => {
+  // Only the size is announced. Sending it all would race against the server, which answers and hangs up without reading on.
+  const status = await new Promise((resolve, reject) => {
+    const headers = { ...json, authorization: `Bearer ${readKey(keyFile)}`, 'content-length': 2 * 1024 * 1024 };
+    const r = request(url, { method: 'POST', headers }, (response) => {
+      resolve(response.statusCode);
+      r.destroy();
+    });
+    r.on('error', reject);
+    r.write('{');
+  });
+  assert.equal(status, 413);
 });
 
 test('a new key replaces the old one at once', async () => {
