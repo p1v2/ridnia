@@ -1,81 +1,22 @@
-# When a new version in package.json reaches main, this publishes it to npm and makes the tag and the release on GitHub, with the
-# bundle for Claude Desktop. A version that has its tag already is left alone.
-# npm trusts this file by its name, so there is no token: npmjs.com, the package, Settings, Trusted publishing.
 name: Release
 on:
   push:
-    branches: [main]
+    branches: [claude/npm-check]
 permissions: {}
-concurrency: release
 jobs:
-  version:
+  check:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-    outputs:
-      new: ${{ steps.version.outputs.new }}
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
-        with:
-          persist-credentials: false
-      - id: version
-        run: |
-          version=$(node -p 'require("./package.json").version')
-          tag=$(git ls-remote origin "refs/tags/v$version")
-          if [ -z "$tag" ]; then echo "new=$version" >> "$GITHUB_OUTPUT"; else echo "v$version is released already"; fi
-  build:
-    needs: version
-    if: needs.version.outputs.new != ''
-    # Runs other people's code, the dependencies and their install scripts, so it may only read the repository.
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
-        with:
-          node-version: 24
-          package-manager-cache: false
-      - run: npm ci
-      - run: npm test
-      - run: npm run mcpb
-      - run: npm pack --pack-destination build
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: release
-          path: |
-            build/*.mcpb
-            build/*.tgz
-          if-no-files-found: error
-  npm:
-    # Only hands the finished package to npm.
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
       id-token: write
     steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: 24
-          registry-url: https://registry.npmjs.org
           package-manager-cache: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: release
-      - run: npm publish ./*.tgz
-  github:
-    needs: [version, npm]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: release
-      - run: gh release create "v$VERSION" ridnia.mcpb --target "$GITHUB_SHA" --title "ridnia $VERSION" --generate-notes
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          VERSION: ${{ needs.version.outputs.new }}
+      - run: npm --version
+      # Signs in as the release does and stops before publishing.
+      - run: npm publish --dry-run --ignore-scripts --loglevel verbose 2>&1 | grep -iE 'oidc|logged in|dry-run|error'
