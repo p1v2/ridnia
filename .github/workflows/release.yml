@@ -1,5 +1,5 @@
 # When a new version in package.json reaches main, this publishes it to npm and makes the tag and the release on GitHub, with the
-# bundle for Claude Desktop. A version that has its tag already is left alone.
+# bundle for Claude Desktop. A version that is on npm already is left alone.
 # npm trusts this file by its name, so there is no token: npmjs.com, the package, Settings, Trusted publishing.
 name: Release
 on:
@@ -21,8 +21,12 @@ jobs:
       - id: version
         run: |
           version=$(node -p 'require("./package.json").version')
-          tag=$(git ls-remote origin "refs/tags/v$version")
-          if [ -z "$tag" ]; then echo "new=$version" >> "$GITHUB_OUTPUT"; else echo "v$version is released already"; fi
+          status=$(curl -s --retry 3 -o /dev/null -w '%{http_code}' "https://registry.npmjs.org/@p1v2%2fridnia/$version")
+          case $status in
+            200) echo "$version is on npm already" ;;
+            404) echo "new=$version" >> "$GITHUB_OUTPUT" ;;
+            *) echo "npm answered $status"; exit 1 ;;
+          esac
   build:
     needs: version
     if: needs.version.outputs.new != ''
