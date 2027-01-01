@@ -33,7 +33,7 @@ export function personView(tree: Tree, ref?: string): PersonView {
     ...tree.relative(id),
     ...(tree.me === id ? { me: true } : {}),
     ...(kin ? { relationToMe: kin.name ?? kin.path } : {}),
-    ...(tree.isShielded(id) ? { hidden: Object.entries(told).flatMap(([key, value]) => (key === 'sex' ? [] : [Array.isArray(value) ? `${key} (${value.length})` : key])) } : told),
+    ...(tree.isShielded(id) ? { hidden: tree.recorded(id) } : told),
     parents: people(tree.parents(id)),
     partners: tree.partners(id).map((p) => ({ ...tree.relative(p), ...coupleFacts(tree, id, p) })),
     children: people(tree.children(id)),

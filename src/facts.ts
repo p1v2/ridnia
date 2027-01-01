@@ -12,7 +12,7 @@ const LABELS: Record<string, string> = {
 
 /** Links and bookkeeping that say nothing about a person, and everything that has a field of its own. */
 const SILENT = new Set([
-  'NAME', 'SEX', 'NOTE', 'SNOTE', 'FAMC', 'FAMS', 'CHAN', 'CREA', 'RIN', 'RFN', 'AFN', 'REFN', 'UID', '_UID', '_UPD', 'EXID', 'RESN', 'SUBM', 'ANCI', 'DESI',
+  'NAME', 'SEX', 'NOTE', 'SNOTE', 'FAMC', 'FAMS', 'CHAN', 'CREA', 'RIN', 'RFN', 'AFN', 'REFN', 'UID', '_UID', '_UPD', 'EXID', 'RESN', 'SUBM', 'ANCI', 'DESI', '_RIDNIA_HELD',
 ]);
 
 const label = (tag: string) => LABELS[tag] ?? tag.toLowerCase().replace(/^_/, '');

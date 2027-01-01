@@ -112,9 +112,10 @@ ridnia apps --remove chatgpt.com
 
 - **Type the key only on a page at your own address**, and only when you have just started connecting an app. The page shows where the
   access goes. If you do not know that address, do not allow it.
-- Whoever has the key, or is let in, can read and change the tree. Every change can be undone, but keep a copy of the file on another
-  computer as well.
-- Details of people who may be alive are held back here too. `--hide-names` and `--show-living` work as with `ridnia mcp`.
+- Whoever has the key, or is let in, can read and change the tree. An app can undo only what was changed through an app,
+  and `ridnia history` and `ridnia restore` bring back any state that is kept. Keep a copy of the file on another computer as well.
+- Details of people who may be alive are held back here too, also when an app records that somebody has died, until you run
+  `ridnia confirm`. `--hide-names` and `--show-living` work as with `ridnia mcp`.
 - Each company you let in sees the parts of the tree its AI reads, under its own terms.
 - Ridnia makes no network requests, with one exception: when you allow an app that introduces itself by a web address, that address is
   read once to check where the app may be sent back to.

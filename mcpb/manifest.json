@@ -112,6 +112,10 @@
     {
       "name": "undo",
       "description": "Take back the last change."
+    },
+    {
+      "name": "redo",
+      "description": "Bring back what was undone."
     }
   ],
   "compatibility": {

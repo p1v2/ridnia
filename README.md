@@ -15,7 +15,7 @@ Ridnia is an MCP server, a command line tool and a TypeScript library. The AI sa
 - People missing in between are created without a name, and filled in when you learn who they were.
 - If a request fits two places, nothing is written. The AI gets the exact choices and asks you.
 - A change that would break the tree, such as somebody becoming their own ancestor, is refused. Odd dates are reported.
-- Every change can be undone.
+- Every change can be undone, and every undo taken back.
 - Facts can carry their source, down to the archive reference and page.
 - Details of people who may be alive are held back from the AI.
 
@@ -71,8 +71,9 @@ There is no import and no database: Ridnia edits the `.ged` file itself, and you
 Dates are typed as `1932`, `1932-05`, `1932-05-12`, `~1932`, `before 1932`, `after 1932`, `1930..1935`, `julian 1890-05-12` or
 `unknown` for a death, and written in GEDCOM's own form.
 
-The file is `--file`, else `RIDNIA_FILE`, else `./family.ged`, else `~/family.ged`. Earlier versions, for undo, are in a hidden
-`.family.ged.history` folder next to it.
+The file is `--file`, else `RIDNIA_FILE`, else `./family.ged`, else `~/family.ged`. Earlier versions are in a hidden
+`.family.ged.history` folder next to it: the last 100, what was undone, and the first of each day for good. `ridnia history` lists
+them and `ridnia restore` goes back to any of them. An AI can only take back what was changed through an AI.
 
 ## Sources
 
@@ -94,6 +95,19 @@ who may be alive, only their names and how they are related. The AI knows that s
 
 Somebody counts as living until a death is recorded, or until they would be 110. Where years are missing, relatives' years are used,
 and in doubt the person counts as living.
+
+An AI can record a death, but that alone does not show it what was hidden before. You confirm it on your computer first:
+
+```bash
+ridnia confirm
+```
+
+This lists who is waiting, and `ridnia confirm I12` confirms one. Without an installed `ridnia`, use `npx -y @p1v2/ridnia confirm`. In the
+file such people are marked with a `_RIDNIA_HELD` line. Warnings about the dates of hidden people are not given to the AI either;
+`ridnia check` shows them.
+
+With `--hide-names` an AI can still check a guess: when it asks for "Olena", it learns whether there is an Olena. Otherwise it could
+not find the people you name.
 
 This is about what Ridnia tells. It cannot hide what you type yourself, or what the notes and sources of a dead person say about the
 living. An AI that can open files, such as Claude Code, could also read the family file directly. Forbid that in
