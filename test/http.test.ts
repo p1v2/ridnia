@@ -91,7 +91,7 @@ test('a request that is too large is refused before it is sent', async () => {
 test('a new key replaces the old one at once', async () => {
   const old = readKey(keyFile);
   const client = await connect(createKey(keyFile));
-  assert.equal((await client.listTools()).tools.length, 13);
+  assert.equal((await client.listTools()).tools.length, 14);
   await client.close();
   await assert.rejects(connect(old));
 });

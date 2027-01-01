@@ -21,6 +21,9 @@ const HELP = `ridnia — your family tree in a GEDCOM file
   ridnia update <who> [facts] [--me]             change facts; "" clears one
   ridnia remove <who>                            delete a person
   ridnia undo [--force]                          take back the last change
+  ridnia redo                                    bring back what was undone
+  ridnia history                                 list the earlier states that are kept
+  ridnia restore <number>                        go to one of them
 
   ridnia show [who]                              one person and their close family
   ridnia find [words]                            search names, places, notes
@@ -37,6 +40,8 @@ const HELP = `ridnia — your family tree in a GEDCOM file
          --hide-names                            hide their names from it too
   ridnia serve [--port 8765] [--host 127.0.0.1]  serve it over a network, to those who have the key
          --public-url https://tree.example.com   its public address, if the proxy in front does not pass it on
+  ridnia confirm [who…]                          say that people an AI recorded as dead are, so that it may see
+                                                 their details; without names, list who waits for it
   ridnia key [--new]                             show the key, or make a new one, which shuts everybody out
   ridnia apps [--remove <name>]                  list the apps you let in, or take access back
 
@@ -139,11 +144,30 @@ function main(): void {
       if (result.unlinked.length > 0) console.log(`No longer linked to them: ${result.unlinked.map((id) => tree.label(id)).join(', ')}.`);
       return;
     }
-    case 'undo': {
-      const { restored, removed, changed } = family.undo(o.force === true);
+    case 'history': {
+      const states = family.history();
+      for (const s of states) console.log(`${s.number}: ${s.people} people, until ${s.replaced.toISOString().slice(0, 16).replace('T', ' ')} UTC`);
+      if (states.length === 0) console.log('Nothing was changed yet.');
+      return;
+    }
+    case 'undo':
+    case 'redo':
+    case 'restore': {
+      const { restored, removed, changed } = command === 'undo' ? family.undo(o.force === true) : command === 'redo' ? family.redo() : family.restore(Number(arg(0, 'a number from "ridnia history"')));
       for (const [title, people] of [['Brought back', restored], ['Took out', removed], ['Reverted', changed]] as const) {
         if (people.length > 0) console.log(`${title}: ${people.join(', ')}`);
       }
+      return;
+    }
+    case 'confirm': {
+      if (args.length > 0) {
+        const { result, tree } = family.change((t) => args.map((who) => t.confirm(who).person));
+        return console.log(`Confirmed: ${result.map((id) => tree.label(id)).join(', ')}. An AI sees their details now.`);
+      }
+      const tree = family.read();
+      const waiting = tree.unconfirmed();
+      for (const id of waiting) console.log(line(tree.relative(id)));
+      console.log(waiting.length === 0 ? 'Nobody waits for a confirmation.' : 'An AI made them count as dead. If that is right, and it may see their details, confirm with: ridnia confirm <id>');
       return;
     }
     case 'show':

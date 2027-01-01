@@ -130,7 +130,8 @@ export class Gedcom {
   setText(node: Node, text: string): void {
     node.children = node.children.filter((c) => c.tag !== 'CONT' && c.tag !== 'CONC');
     const more: Node[] = [];
-    text.split(/\r\n|\n|\r/).forEach((line, i) => {
+    // Reading trims too. Before an @, a space would keep it from being escaped.
+    text.trim().split(/\r\n|\n|\r/).forEach((line, i) => {
       const [first, ...rest] = this.v7 ? [line.replace(/^@/, '@@')] : splitLine(line.replaceAll('@', '@@'));
       if (i === 0) this.setValue(node, first!);
       else more.push(makeNode('CONT', first));
@@ -140,6 +141,7 @@ export class Gedcom {
   }
 
   setValue(node: Node, value: string): void {
+    if (/[\r\n]/.test(value)) throw new Error('A value cannot hold a line break; use setText.');
     if (node.value === value && node.loose === undefined) return;
     node.value = value;
     this.touch(node);

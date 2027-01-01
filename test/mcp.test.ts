@@ -20,7 +20,7 @@ const call = async (name: string, args: Record<string, unknown> = {}) => {
 };
 
 test('a whole conversation over MCP', async () => {
-  assert.equal((await client.listTools()).tools.length, 13);
+  assert.equal((await client.listTools()).tools.length, 14);
   assert.match(client.getInstructions() ?? '', /family tree/);
 
   assert.match((await call('add_person', { name: 'Микола', relation: 'grandfather' })).text, /empty.*relation "self".*\n.*no file at .*family\.ged yet/);

@@ -18,17 +18,20 @@ const INSTRUCTIONS = `Ridnia edits the user's family tree in a GEDCOM file, the 
 - When the user names where a fact comes from, a document, an archive or a relative who told it, pass it as source in the same call, with the archive reference and page if given. For a fact already recorded use add_source. A source is described once: find_sources shows the ones in the file. Never cite something the user did not mention.
 - A note is for stories, occupations and doubts. Do not repeat there what the relation or another field already says.
 - Write names in the script the user writes in, never transliterated, and in the basic form: "додай діда Миколу Коваля" is the name "Микола Коваль". Mark the surname with slashes: "Микола /Коваль/", "Степан Петрович //" when the surname is not known.
-- Pass on the notes and warnings in a result when they matter. undo takes back the last change.`;
+- Pass on the notes and warnings in a result when they matter. undo takes back the last change, and redo brings it back.`;
+
+const UNCONFIRMED = `
+- "unconfirmed" means that a change made somebody count as dead who was hidden before. What was recorded earlier stays hidden until the user runs "ridnia confirm" with the id on the computer with the tree, or "npx -y @p1v2/ridnia confirm" if the command is not installed. Tell the user so; you cannot do it for them.`;
 
 /** What is said about people who may be alive, for each rule. */
 const LIVING: Record<LivingRule, string> = {
   show: '',
   names: `
 - The user has chosen not to send you details of people who may be alive. For them you see the name and relatives, and "hidden" lists what else is recorded. You can still save new facts about them. If the user asks for a hidden detail, say that it is hidden by this setting; do not look for it in the file with other tools.
-- Somebody without a date of death counts as living until 110. When the user says that a person has died, record died, "unknown" if the date is not known.`,
+- Somebody without a date of death counts as living until 110. When the user says that a person has died, record died, "unknown" if the date is not known.${UNCONFIRMED}`,
   hide: `
-- The user has chosen not to send you anything about people who may be alive, not even their names. You see them as "(living aunt of the user)" and "hidden" lists what is recorded. You can still use a name the user tells you and save new facts. If the user asks for something hidden, say that it is hidden by this setting; do not look for it in the file with other tools.
-- Somebody without a date of death counts as living until 110. When the user says that a person has died, record died, "unknown" if the date is not known.`,
+- The user has chosen not to send you anything about people who may be alive, not even their names. You see them as "(living aunt of the user)" and "hidden" lists what is recorded. You can still use a name the user tells you, in whole words, and save new facts. If the user asks for something hidden, say that it is hidden by this setting; do not look for it in the file with other tools.
+- Somebody without a date of death counts as living until 110. When the user says that a person has died, record died, "unknown" if the date is not known.${UNCONFIRMED}`,
 };
 
 const source = z.object({
@@ -57,7 +60,7 @@ const relation = 'father, mother, son, daughter, brother, sister, husband, wife,
 
 /** Serve a family file. The details of people who may be alive are held back unless `living` says otherwise. */
 export function createServer(file?: string, living: LivingRule = 'names'): McpServer {
-  const family = new Family(file, { living });
+  const family = new Family(file, { living, mcp: true });
   const server = new McpServer({ name: 'ridnia', version: VERSION }, { instructions: INSTRUCTIONS + LIVING[living] });
   const read = { readOnlyHint: true, openWorldHint: false };
   const write = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
@@ -205,10 +208,16 @@ export function createServer(file?: string, living: LivingRule = 'names'): McpSe
   }));
 
   server.registerTool('undo', {
-    description: 'Take back the last change. Call again to go further back.',
+    description: 'Take back the last change made with these tools. Call again to go further back. redo brings it back.',
     inputSchema: z.object({}),
     annotations: { ...write, destructiveHint: true },
   }, () => reply(() => family.undo()));
+
+  server.registerTool('redo', {
+    description: 'Bring back what undo took back, as long as nothing was changed since. Call again to go further.',
+    inputSchema: z.object({}),
+    annotations: write,
+  }, () => reply(() => family.redo()));
 
   return server;
 }

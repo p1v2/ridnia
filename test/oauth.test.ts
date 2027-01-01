@@ -95,7 +95,7 @@ for (const [how, document] of [['registers', undefined], ['has a document about 
     await first.transport.finishAuth(owner.answer!);
     const { client, done } = connect();
     await done;
-    assert.equal((await client.listTools()).tools.length, 13);
+    assert.equal((await client.listTools()).tools.length, 14);
     await client.close();
     assert.deepEqual(apps.list().map((a) => a.name), [document ? 'app.example.com' : 'chatgpt.com']);
     assert.equal(lookups.length, document ? 1 : 0);

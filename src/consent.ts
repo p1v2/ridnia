@@ -44,7 +44,7 @@ export const errorPage = (title: string, text: string): Reply => page(400, title
 
 const LIVING: Record<LivingRule, string> = {
   names: 'It does not get the dates, places and notes of people who may be alive, only their names.',
-  hide: 'It gets nothing about people who may be alive, not even their names.',
+  hide: 'It does not get the names or details of people who may be alive, only how they are related.',
   show: 'It also gets the details of living people.',
 };
 
