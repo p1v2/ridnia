@@ -119,3 +119,21 @@ test('files that cannot be read safely are refused', () => {
   assert.throws(() => Tree.parse('hello'), /does not look like/);
   assert.throws(() => Tree.parse('me: taras\npeople: {}\n'), /does not look like/);
 });
+
+test('the line separators of Unicode do not break a record', () => {
+  const t = Tree.empty();
+  t.add({ name: 'Іван', born: '1850', birthplace: 'Київ', note: 'перший\u2028другий\u2029третій' });
+  assert.match(t.toString(), /1 NOTE перший\n2 CONT другий\n2 CONT третій\n/);
+  const again = Tree.parse(t.toString()).get('I1');
+  assert.deepEqual([again.birthplace, again.notes], ['Київ', ['перший\nдругий\nтретій']]);
+
+  // In a file of another program they are part of the value, and stay as they are.
+  for (const version of ['5.5.1', '7.0']) {
+    const text = `0 HEAD\n1 GEDC\n2 VERS ${version}\n0 @I1@ INDI\n1 NAME Іван\n1 BIRT\n2 PLAC Київ\n1 NOTE перший\u2028@@другий\n2 CONT кінець\n0 TRLR\n`;
+    const old = Tree.parse(text);
+    assert.equal(old.get('I1').birthplace, 'Київ');
+    assert.deepEqual(old.get('I1').notes, [`перший\u2028${version === '7.0' ? '@@' : '@'}другий\nкінець`]);
+    old.update('I1', { died: '1900' });
+    assert.equal(old.toString(), text.replace('1 NOTE', '1 DEAT\n2 DATE 1900\n1 NOTE'));
+  }
+});

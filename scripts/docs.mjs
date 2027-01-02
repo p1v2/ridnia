@@ -20,6 +20,7 @@ function typeOf(schema) {
   if (schema.enum) return schema.enum.map((v) => code(v)).join(', ');
   const { minimum = -Infinity, maximum = Infinity } = schema;
   const isLimited = (n) => Math.abs(n) < Number.MAX_SAFE_INTEGER;
+  if (schema.maxLength) return `text up to ${schema.maxLength} characters`;
   return (schema.type ?? 'any') + (isLimited(minimum) ? ` from ${minimum}` : '') + (isLimited(maximum) ? ` to ${maximum}` : '');
 }
 

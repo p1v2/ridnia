@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { AmbiguousError, Tree } from '../dist/index.js';
+import { AmbiguousError, drawTree, Tree } from '../dist/index.js';
 
 const start = () => {
   const t = Tree.empty();
@@ -221,4 +221,75 @@ test('removing a person clears every link to them', () => {
   assert.deepEqual(names(t, t.remove('Марта').unlinked), ['Тарас Коваль', 'Ада']);
   assert.doesNotMatch(t.toString(), /WIFE/);
   assert.deepEqual(t.check(), []);
+});
+
+/** Well above what these take, far below what they took before. */
+const quickly = <T>(run: () => T): T => {
+  const start = performance.now();
+  const result = run();
+  assert.ok(performance.now() - start < 3000, `took ${Math.round(performance.now() - start)} ms`);
+  return result;
+};
+
+test('a relation that can mean too many places is refused at once', () => {
+  const t = Tree.empty();
+  t.add({ name: 'Тарас', relation: 'self' });
+  for (const relation of [`${'great-'.repeat(25)}grandfather`, `${'parent.'.repeat(29)}father`]) {
+    assert.throws(() => quickly(() => t.add({ name: 'Давній', relation })), /more than 20 different places.*father\.mother\.father/);
+  }
+  for (const relation of [`${'great-'.repeat(40)}grandfather`, 'great-'.repeat(100_000), `${'father.'.repeat(31)}father`]) {
+    assert.throws(() => quickly(() => t.add({ name: 'Давній', relation })), /too long/);
+  }
+  assert.equal(t.size, 1);
+  assert.throws(() => t.add({ name: 'Давній', relation: 'great-great-grandfather' }), (e: { choices: unknown[] }) => e.choices.length === 8, 'a few choices are still listed');
+  // A path that leaves no choice may be long.
+  const { placeholders } = quickly(() => t.add({ name: 'Давній', relation: `${'father.'.repeat(29)}father` }));
+  assert.equal(placeholders.length, 29);
+});
+
+test('the same place is offered once, however many ways lead to it', () => {
+  const t = Tree.empty();
+  t.add({ name: 'Тарас', relation: 'self' });
+  for (const name of ['Петро', 'Марія', 'Ганна', 'Степан', 'Ольга', 'Іван']) t.add({ name, relation: 'sibling' });
+  const e = (() => {
+    try {
+      return quickly(() => t.add({ name: 'Дитина', relation: `${'sibling.'.repeat(28)}child` }));
+    } catch (error) {
+      return error as { choices: { of: string }[] };
+    }
+  })() as { choices: { of: string }[] };
+  assert.equal(new Set(e.choices.map((c) => c.of)).size, e.choices.length);
+  assert.equal(e.choices.length, 7);
+  // Linking somebody who is on the way is not offered as their own relative.
+  quickly(() => assert.throws(() => t.link({ person: 'Петро', relation: `${'sibling.'.repeat(3)}${'parent.'.repeat(25)}father` })));
+});
+
+test('a tree in which relatives married each other is drawn once and not over and over', () => {
+  const generations = 40;
+  let text = '0 HEAD\n';
+  for (let i = 0; i < generations; i++) {
+    for (const [who, sex] of [['A', 'M'], ['B', 'F']]) text += `0 @${who}${i}@ INDI\n1 NAME ${who}${i}\n1 SEX ${sex}\n${i < generations - 1 ? `1 FAMC @F${i + 1}@\n` : ''}`;
+    text += `0 @F${i}@ FAM\n1 HUSB @A${i}@\n1 WIFE @B${i}@\n${i > 0 ? `1 CHIL @A${i - 1}@\n1 CHIL @B${i - 1}@\n` : ''}`;
+  }
+  const t = Tree.parse(`${text}0 TRLR\n`);
+  const up = quickly(() => drawTree(t, 'A0', 'ancestors', 50)).split('\n');
+  assert.equal(up.length, 4 * generations - 5, 'the parents of everyone are drawn once');
+  assert.equal(up.filter((l) => l.includes('(see above)')).length, 2 * (generations - 3));
+  quickly(() => drawTree(t, `A${generations - 1}`, 'descendants', 50));
+});
+
+test('somebody who was cut off further down is drawn in full closer to the root', () => {
+  // X is the mother, and also the father's grandmother.
+  const t = Tree.parse('0 HEAD\n0 @R@ INDI\n1 NAME R\n1 FAMC @F1@\n0 @P@ INDI\n1 NAME P\n1 SEX M\n1 FAMC @F2@\n0 @Q@ INDI\n1 NAME Q\n1 SEX M\n1 FAMC @F3@\n0 @X@ INDI\n1 NAME X\n1 SEX F\n1 FAMC @F4@\n0 @Y@ INDI\n1 NAME Y\n0 @F1@ FAM\n1 HUSB @P@\n1 WIFE @X@\n1 CHIL @R@\n0 @F2@ FAM\n1 HUSB @Q@\n1 CHIL @P@\n0 @F3@ FAM\n1 WIFE @X@\n1 CHIL @Q@\n0 @F4@ FAM\n1 HUSB @Y@\n1 CHIL @X@\n0 TRLR\n');
+  assert.equal(drawTree(t, 'R', 'ancestors', 3).split('\n').filter((l) => /: Y /.test(l)).length, 1);
+  assert.equal(drawTree(t, 'R', 'ancestors', 10).split('\n').filter((l) => /: Y /.test(l)).length, 2);
+});
+
+test('long runs of spaces are no trouble', () => {
+  const t = Tree.empty();
+  t.add({ name: 'Давній', born: '1850' });
+  quickly(() => t.addSource('Давній', 'birth', { title: 'Книга', page: `а${' '.repeat(200_000)}б`, quote: `а${' '.repeat(50_000)}\n\n б` }));
+  assert.match(quickly(() => t.get('I1').facts[0]!), /^birth source: Книга/);
+  const years = Tree.parse(`0 HEAD\n0 @I1@ INDI\n1 NAME X\n1 BIRT\n2 DATE (${'1850 '.repeat(200_000)})\n0 TRLR\n`);
+  quickly(() => years.check());
 });

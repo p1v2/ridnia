@@ -34,28 +34,32 @@ const LIVING: Record<LivingRule, string> = {
 - Somebody without a date of death counts as living until 110. When the user says that a person has died, record died, "unknown" if the date is not known.${UNCONFIRMED}`,
 };
 
+/** Long enough for anything real. Without a limit one call could keep the server busy for everybody. */
+const text = (longest: number) => z.string().max(longest);
+const STORY = 100_000;
+
 const source = z.object({
-  title: z.string().describe('What the source is called, such as "Метрична книга, с. Вереміївка, народження 1890" or "Розповідь тітки Ганни", or the id of one in the file, such as "S3".'),
-  author: z.string().optional(),
-  archive: z.string().optional().describe('The archive, library or person who keeps it.'),
-  callNumber: z.string().optional().describe('The archive reference: "ф. 127, оп. 1012, спр. 345".'),
-  page: z.string().optional().describe('Where in it the fact stands: "арк. 12 зв., запис 7".'),
-  quote: z.string().optional().describe('The words of the source, exactly as written.'),
-  url: z.string().optional().describe('Address of the scan or page.'),
+  title: text(1000).describe('What the source is called, such as "Метрична книга, с. Вереміївка, народження 1890" or "Розповідь тітки Ганни", or the id of one in the file, such as "S3".'),
+  author: text(500).optional(),
+  archive: text(500).optional().describe('The archive, library or person who keeps it.'),
+  callNumber: text(500).optional().describe('The archive reference: "ф. 127, оп. 1012, спр. 345".'),
+  page: text(1000).optional().describe('Where in it the fact stands: "арк. 12 зв., запис 7".'),
+  quote: text(STORY).optional().describe('The words of the source, exactly as written.'),
+  url: text(2000).optional().describe('Address of the scan or page.'),
 });
 const about = z.enum(['birth', 'death', 'marriage', 'person']).describe('The fact it supports; "person" for the person as a whole.');
 
 const facts = {
   sex: z.enum(['m', 'f']).optional().describe('Only needed when the relation does not tell.'),
-  maiden: z.string().optional().describe('Surname at birth, for somebody whose name is given with another surname. Only the surname.'),
-  born: z.string().optional().describe('1932, 1932-05, 1932-05-12, ~1932 (about), "before 1932", "after 1932", 1930..1935, or "julian 1890-05-12" for an old-style date'),
-  birthplace: z.string().optional(),
-  died: z.string().optional().describe('Same formats as born, or "unknown" for somebody who died on a date nobody knows.'),
-  deathplace: z.string().optional(),
-  note: z.string().optional().describe('Anything else worth keeping: stories, occupation, doubts. Added next to the notes already there.'),
+  maiden: text(200).optional().describe('Surname at birth, for somebody whose name is given with another surname. Only the surname.'),
+  born: text(100).optional().describe('1932, 1932-05, 1932-05-12, ~1932 (about), "before 1932", "after 1932", 1930..1935, or "julian 1890-05-12" for an old-style date'),
+  birthplace: text(500).optional(),
+  died: text(100).optional().describe('Same formats as born, or "unknown" for somebody who died on a date nobody knows.'),
+  deathplace: text(500).optional(),
+  note: text(STORY).optional().describe('Anything else worth keeping: stories, occupation, doubts. Added next to the notes already there.'),
   source: source.optional().describe('Where the facts in this call come from. Cited for the birth or death given in the call, or for the person if neither is.'),
 };
-const ref = (what: string) => z.string().describe(`${what}: an id, "me", or a name that fits one person.`);
+const ref = (what: string) => text(300).describe(`${what}: an id, "me", or a name that fits one person.`);
 const relation = 'father, mother, son, daughter, brother, sister, husband, wife, grandfather, "maternal aunt", great-grandmother, or a path such as mother.brother.son';
 
 /** Serve a family file. The details of people who may be alive are held back unless `living` says otherwise. */
@@ -85,7 +89,7 @@ export function createServer(file?: string, living: LivingRule = 'names'): McpSe
 
   server.registerTool('find_people', {
     description: 'Search the tree by name, place, year or words in notes. Without a query, lists everyone.',
-    inputSchema: z.object({ query: z.string().optional(), limit: z.number().int().min(1).max(500).default(50) }),
+    inputSchema: z.object({ query: text(500).optional(), limit: z.number().int().min(1).max(500).default(50) }),
     annotations: read,
   }, ({ query, limit }) => reply(() => {
     const tree = family.read();
@@ -126,8 +130,8 @@ export function createServer(file?: string, living: LivingRule = 'names'): McpSe
   server.registerTool('add_person', {
     description: 'Add a relative by what they are to somebody already in the tree. Creates the people missing in between, or fills in one who was there without a name.',
     inputSchema: z.object({
-      name: z.string().describe('Name in the script the user wrote it in (do not transliterate), in the nominative case, with the surname between slashes: "Микола /Коваль/". A first name alone is fine.'),
-      relation: z.string().optional().describe(`What the new person is to "of": ${relation}. Use "self" to add the user, first of all. Leave out for somebody whose place is not known yet.`),
+      name: text(300).describe('Name in the script the user wrote it in (do not transliterate), in the nominative case, with the surname between slashes: "Микола /Коваль/". A first name alone is fine.'),
+      relation: text(500).optional().describe(`What the new person is to "of": ${relation}. Use "self" to add the user, first of all. Leave out for somebody whose place is not known yet.`),
       of: ref('Whose relative. Defaults to the user').optional(),
       coParent: ref('For a new son or daughter, the other parent').optional(),
       ...facts,
@@ -143,9 +147,9 @@ export function createServer(file?: string, living: LivingRule = 'names'): McpSe
     description: 'Change facts about a person. Fields left out stay as they are; an empty string clears a field.',
     inputSchema: z.object({
       person: ref('Who'),
-      name: z.string().optional(),
+      name: text(300).optional(),
       ...facts,
-      editNote: z.object({ number: z.number().int().min(1), text: z.string() }).optional().describe('Replace an existing note, counted from 1 in the order get_person shows. An empty text deletes it.'),
+      editNote: z.object({ number: z.number().int().min(1), text: text(STORY) }).optional().describe('Replace an existing note, counted from 1 in the order get_person shows. An empty text deletes it.'),
       me: z.literal(true).optional().describe('Mark this person as the user.'),
     }),
     annotations: { ...write, idempotentHint: true },
@@ -158,7 +162,7 @@ export function createServer(file?: string, living: LivingRule = 'names'): McpSe
     description: 'Connect two people who are both already in the tree.',
     inputSchema: z.object({
       person: ref('Who'),
-      relation: z.string().describe(`What "person" is to "of": ${relation}.`),
+      relation: text(500).describe(`What "person" is to "of": ${relation}.`),
       of: ref('To whom').default('me'),
       coParent: ref('When linking a child, the other parent').optional(),
     }),
@@ -185,7 +189,7 @@ export function createServer(file?: string, living: LivingRule = 'names'): McpSe
 
   server.registerTool('find_sources', {
     description: 'List the sources described in the file, with the archive reference and how often each is cited.',
-    inputSchema: z.object({ query: z.string().optional().describe('Words from the title, author, archive or reference.') }),
+    inputSchema: z.object({ query: text(500).optional().describe('Words from the title, author, archive or reference.') }),
     annotations: read,
   }, ({ query }) => reply(() => ({ sources: family.read().sources(query) })));
 
@@ -200,7 +204,7 @@ export function createServer(file?: string, living: LivingRule = 'names'): McpSe
 
   server.registerTool('remove_source', {
     description: 'Take a source away from one fact. The source itself stays in the file.',
-    inputSchema: z.object({ person: ref('Whose fact'), about, source: z.string().describe('Id or title of the source.'), partner: ref('For a marriage, the other one').optional() }),
+    inputSchema: z.object({ person: ref('Whose fact'), about, source: text(1000).describe('Id or title of the source.'), partner: ref('For a marriage, the other one').optional() }),
     annotations: { ...write, destructiveHint: true },
   }, (input) => reply(() => {
     const { result, tree, warnings } = family.change((t) => t.removeSource(input.person, input.about, input.source, input.partner));

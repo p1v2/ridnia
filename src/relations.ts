@@ -74,10 +74,17 @@ function expandWord(word: string): Step[] {
   );
 }
 
+/** No tree reaches further than some thirty generations, and every step makes the search longer. */
+const MOST_STEPS = 30;
+
 /** "maternal grandfather" or "mother.father" becomes ['mother', 'father']. */
 export function parseRelation(relation: string): Step[] {
+  const tooFar = () => new RidniaError(`This relation is too long. Use at most ${MOST_STEPS} steps, and add the people in between first.`);
+  if (relation.length > 500) throw tooFar();
   const words = relation.trim().toLowerCase().replaceAll(/['’]s\s+/g, '.').split('.').map((w) => w.trim().replaceAll(/\s+/g, ' '));
-  return words.flatMap(expandWord);
+  const steps = words.flatMap(expandWord);
+  if (steps.length > MOST_STEPS) throw tooFar();
+  return steps;
 }
 
 /** English name of a blood relation `up` generations to the common ancestor and `down` to the relative. */

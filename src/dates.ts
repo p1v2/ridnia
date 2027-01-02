@@ -58,7 +58,7 @@ export function yearRange(date: string | undefined): YearRange | undefined {
   if (date === undefined) return undefined;
   const years = [...date.matchAll(/(?<!\d)\d{4}(?!\d)/g)].map((m) => Number(m[0]));
   if (years.length === 0) return undefined;
-  const [min, max] = [Math.min(...years), Math.max(...years)];
+  const [min, max] = [years.reduce((a, b) => Math.min(a, b)), years.reduce((a, b) => Math.max(a, b))];
   if (tryNormalizeDate(date) !== date) return { min: min - 5, max: max + 5 }; // Wording we do not know: only trust the years roughly.
   if (date.startsWith('~')) return { min: min - 5, max: max + 5 };
   if (date.startsWith('before')) return { min: -Infinity, max };

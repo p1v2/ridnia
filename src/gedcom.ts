@@ -14,7 +14,8 @@ export interface Node {
   raw?: string;
 }
 
-const LINE = /^\s*(\d{1,2})\s+(?:@([^@\s][^@]*)@\s+)?([A-Z_][A-Z0-9_]*)(?: (.*))?$/;
+// A value may hold U+2028 and U+2029, which "." leaves out: only CR and LF end a line in GEDCOM.
+const LINE = /^\s*(\d{1,2})\s+(?:@([^@\s][^@]*)@\s+)?([A-Z_][A-Z0-9_]*)(?: ([^]*))?$/;
 const NEW_FILE = `0 HEAD
 1 SOUR ridnia
 2 NAME Ridnia
@@ -105,6 +106,13 @@ export class Gedcom {
     return this.bom + out.join('');
   }
 
+  /** Whether both hold the same lines, whatever they look like in the file. */
+  equals(other: Gedcom): boolean {
+    const same = (a: Node[], b: Node[]): boolean =>
+      a.length === b.length && a.every((x, i) => x.tag === b[i]!.tag && x.value === b[i]!.value && x.xref === b[i]!.xref && x.loose === b[i]!.loose && same(x.children, b[i]!.children));
+    return same(this.records, other.records);
+  }
+
   record(xref: string | undefined): Node | undefined {
     this.byXref ??= new Map(this.records.flatMap((r) => (r.xref === undefined ? [] : [[r.xref, r]])));
     return xref === undefined ? undefined : this.byXref.get(xref);
@@ -124,20 +132,20 @@ export class Gedcom {
     if (!node) return '';
     const own = (n: Node) => n.value + (n.loose ?? '');
     const all = childrenOf(node, 'CONT', 'CONC').reduce((text, c) => text + (c.tag === 'CONT' ? '\n' : '') + own(c), own(node));
-    return (this.v7 ? all.replaceAll(/^@@/gm, '@') : all.replaceAll('@@', '@')).trim();
+    return (this.v7 ? all.replaceAll(/(^|\n)@@/g, '$1@') : all.replaceAll('@@', '@')).trim();
   }
 
   setText(node: Node, text: string): void {
     node.children = node.children.filter((c) => c.tag !== 'CONT' && c.tag !== 'CONC');
     const more: Node[] = [];
     // Reading trims too. Before an @, a space would keep it from being escaped.
-    text.trim().split(/\r\n|\n|\r/).forEach((line, i) => {
+    text.trim().split(/\r\n|[\n\r\u2028\u2029]/).forEach((line, i) => {
       const [first, ...rest] = this.v7 ? [line.replace(/^@/, '@@')] : splitLine(line.replaceAll('@', '@@'));
       if (i === 0) this.setValue(node, first!);
       else more.push(makeNode('CONT', first));
-      more.push(...rest.map((part) => makeNode('CONC', part)));
+      for (const part of rest) more.push(makeNode('CONC', part));
     });
-    more.toReversed().forEach((n) => this.insert(node, n, 0));
+    more.forEach((n, i) => this.insert(node, n, i));
   }
 
   setValue(node: Node, value: string): void {
@@ -221,11 +229,14 @@ export class Gedcom {
 function splitLine(line: string): string[] {
   const parts: string[] = [];
   const chars = [...line];
-  while (chars.length > 200) {
-    let cut = 200;
-    while (cut > 1 && (/\s/.test(chars[cut - 1]!) || /\s/.test(chars[cut]!) || chars[cut] === '@')) cut--;
-    parts.push(chars.splice(0, cut).join(''));
+  let start = 0;
+  while (chars.length - start > 200) {
+    let cut = start + 200;
+    while (cut > start && (/\s/.test(chars[cut - 1]!) || /\s/.test(chars[cut]!) || chars[cut] === '@')) cut--;
+    if (cut === start) cut = start + 200; // Nothing but spaces: no place is better than another.
+    parts.push(chars.slice(start, cut).join(''));
+    start = cut;
   }
-  parts.push(chars.join(''));
+  parts.push(chars.slice(start).join(''));
   return parts;
 }

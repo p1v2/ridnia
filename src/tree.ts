@@ -125,6 +125,8 @@ const BARE_FAMILY = new Set(['HUSB', 'WIFE', 'CHIL', 'CHAN', 'RIN', 'UID', '_UID
 const ME = '_ROOT';
 /** Marks a person, or a family with its wedding, whose details stay hidden until the owner confirms, see keepHidden. */
 const HELD = '_RIDNIA_HELD';
+/** More places than this are not listed: nobody wants to choose among them, and each generation doubles their number. */
+const MOST_CHOICES = 20;
 /** What is told about a source that is cited for nobody else. */
 const HIDDEN_SOURCE = '(hidden: cited only for people who may be alive)';
 
@@ -152,6 +154,11 @@ export class Tree {
 
   toString(): string {
     return this.doc.toString();
+  }
+
+  /** Whether another tree holds the same lines. */
+  equals(other: Tree): boolean {
+    return this.doc.equals(other.doc);
   }
 
   // ---- reading ----
@@ -665,11 +672,15 @@ export class Tree {
     const steps = parseRelation(relation);
     steps[steps.length - 1] = withSex(steps.at(-1)!, sex);
     const taken: string[] = [];
-    let spots = this.spots(of, steps, taken);
-    if (linking !== undefined) {
-      if (taken.includes(linking)) throw new RidniaError(`${this.label(linking)} is already ${relation} of ${this.label(of)}.`);
-      spots = spots.filter((s) => s.anchor !== linking && s.fill !== linking);
+    const spots: Spot[] = [];
+    for (const spot of this.spots(of, steps, { taken, linking, seen: new Set() })) {
+      if (linking !== undefined && spot.fill === linking) continue;
+      spots.push(spot);
+      if (spots.length > MOST_CHOICES) {
+        throw new RidniaError(`"${relation}" of ${this.label(of)} can mean more than ${MOST_CHOICES} different places. Ask through whom they are related, and spell it out as a path such as father.mother.father.`);
+      }
     }
+    if (linking !== undefined && taken.includes(linking)) throw new RidniaError(`${this.label(linking)} is already ${relation} of ${this.label(of)}.`);
     if (spots.length === 1) return spots[0]!;
     if (spots.length === 0) {
       throw new RidniaError(
@@ -687,11 +698,22 @@ export class Tree {
     );
   }
 
-  private spots(from: string, steps: Step[], taken: string[]): Spot[] {
+  /** Every place the steps can lead to, found one by one so that the caller can stop. */
+  private *spots(from: string, steps: Step[], search: { taken: string[]; linking: string | undefined; seen: Set<string> }): Generator<Spot> {
+    const { taken, linking, seen } = search;
+    // Relatives who married each other, or a path that goes back and forth, lead to the same person again and again.
+    const here = `${from} ${steps.length}`;
+    if (seen.has(here)) return;
+    seen.add(here);
+
+    const tree = this;
     const [step, ...rest] = steps as [Step, ...Step[]];
     const isLast = rest.length === 0;
-    const missing = (first: Step): Spot[] => this.missingPaths([first, ...rest]).map((s) => ({ anchor: from, steps: s }));
-    const go = (id: string): Spot[] => this.spots(id, rest, taken);
+    function* missing(first: Step): Generator<Spot> {
+      // Nobody becomes a relative of themselves.
+      if (from !== linking) for (const path of tree.missingPaths([first, ...rest])) yield { anchor: from, steps: path };
+    }
+    const go = (id: string) => this.spots(id, rest, search);
     const wanted = sexOf(step);
 
     if (kindOf(step) === 'parent') {
@@ -701,37 +723,38 @@ export class Tree {
         throw new RidniaError(`${this.label(from)} has a parent of unknown sex, ${this.label(unclear)}. Set their sex first.`);
       }
       const matching = parents.filter((p) => !wanted || this.sex(p) === wanted);
-      const result = matching.flatMap((p): Spot[] => {
-        if (!isLast) return go(p);
-        if (this.isUnnamed(p)) return [{ anchor: from, steps: [step], fill: p }];
-        taken.push(p);
-        return [];
-      });
+      for (const p of matching) {
+        if (!isLast) yield* go(p);
+        else if (!this.isUnnamed(p)) taken.push(p);
+        else if (from !== linking) yield { anchor: from, steps: [step], fill: p };
+      }
       if (parents.length >= 2) {
         if (matching.length === 0) taken.push(...parents);
-        return result;
-      }
-      if (wanted) return matching.length > 0 ? result : missing(step);
-      if (isLast) return [...result, ...missing('parent')];
-      const slots = (['father', 'mother'] as const).filter((s) => !parents.some((p) => this.sex(p) === sexOf(s)));
-      return [...result, ...(unclear ? missing('parent') : slots.flatMap(missing))];
+      } else if (wanted) {
+        if (matching.length === 0) yield* missing(step);
+      } else if (isLast || unclear) yield* missing('parent');
+      else for (const slot of ['father', 'mother'] as const) if (!parents.some((p) => this.sex(p) === sexOf(slot))) yield* missing(slot);
+      return;
     }
 
     const kind = kindOf(step);
     const relatives = kind === 'child' ? this.children(from) : kind === 'sibling' ? this.siblings(from) : this.partners(from);
     const matching = relatives.filter((id) => !wanted || this.sex(id) === wanted);
-    if (!isLast) return matching.length > 0 ? matching.flatMap(go) : missing(step);
+    if (!isLast) {
+      if (matching.length === 0) yield* missing(step);
+      for (const id of matching) yield* go(id);
+      return;
+    }
     taken.push(...matching);
     const unnamed = matching.find((id) => this.isUnnamed(id));
-    return [{ anchor: from, steps: [step], ...(unnamed === undefined ? {} : { fill: unnamed }) }];
+    if (from !== linking) yield { anchor: from, steps: [step], ...(unnamed === undefined ? {} : { fill: unnamed }) };
   }
 
   /** Paths through people nobody recorded. An intermediate "parent" there is either the father or the mother. */
-  private missingPaths(steps: Step[]): Step[][] {
+  private *missingPaths(steps: Step[]): Generator<Step[]> {
     const [step, ...rest] = steps as [Step, ...Step[]];
-    if (rest.length === 0) return [[step]];
-    const heads: Step[] = step === 'parent' ? ['father', 'mother'] : [step];
-    return heads.flatMap((h) => this.missingPaths(rest).map((r) => [h, ...r]));
+    if (rest.length === 0) return yield [step];
+    for (const head of step === 'parent' ? (['father', 'mother'] as const) : [step]) for (const tail of this.missingPaths(rest)) yield [head, ...tail];
   }
 
   // ---- building ----
