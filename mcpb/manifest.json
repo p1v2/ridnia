@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "ridnia",
   "display_name": "Ridnia: family tree",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "description": "Edit your family tree (GEDCOM) by talking to Claude.",
   "long_description": "Say \"add my grandfather Mykola, born 1932\" and he is added in the right place. Ridnia works on a GEDCOM file, the format that MyHeritage, Ancestry, Gramps and other genealogy programs share, and changes only the lines it has to. Sources can be cited, every change can be undone, and details of people who may be alive are not shown to the AI unless you allow it. Ridnia runs on your computer and makes no network requests of its own.",
   "author": {

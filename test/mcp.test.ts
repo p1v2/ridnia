@@ -52,3 +52,12 @@ test('a whole conversation over MCP', async () => {
   await call('undo');
   assert.equal(JSON.parse((await call('find_people')).text).total, 4);
 });
+
+test('one call cannot keep the server busy', async () => {
+  for (const args of [{ name: 'X', relation: `${'great-'.repeat(30)}grandfather` }, { name: 'X', relation: 'father', note: 'x'.repeat(100_001) }, { name: 'X'.repeat(301) }]) {
+    const r = await call('add_person', args).catch((e: Error) => ({ error: true, text: e.message }));
+    assert.ok(r.error, r.text.slice(0, 200));
+    assert.ok(r.text.length < 1000);
+  }
+  assert.ok(!(await call('find_people')).error, 'and it still answers');
+});

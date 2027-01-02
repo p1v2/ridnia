@@ -16,6 +16,8 @@ const SILENT = new Set([
 ]);
 
 const label = (tag: string) => LABELS[tag] ?? tag.toLowerCase().replace(/^_/, '');
+/** Written without a regular expression for the spaces around a line break, which takes forever on a long run of spaces. */
+const oneLine = (s: string) => s.split('\n').map((line) => line.trim()).filter(Boolean).join(' ');
 const short = (s: string, limit = 400) => (s.length > limit ? `${s.slice(0, limit)}…` : s);
 
 /** How to write a person who is mentioned in somebody else's record. */
@@ -41,7 +43,7 @@ export function describe(doc: Gedcom, node: Node, nameOf: NameOf): string {
   for (const text of childrenOf(child(node, 'DATA'), 'TEXT')) parts.push(`"${short(doc.text(text), 150)}"`);
   for (const sub of childrenOf(node, 'NOTE', 'SNOTE', 'SOUR')) parts.push(describe(doc, sub, nameOf));
   const type = doc.text(child(node, 'TYPE'));
-  return `${label(node.tag)}${type ? ` (${type})` : ''}: ${short(parts.join('; ').replaceAll(/\s*\n\s*/g, ' ')) || 'yes'}`;
+  return `${label(node.tag)}${type ? ` (${type})` : ''}: ${short(oneLine(parts.join('; '))) || 'yes'}`;
 }
 
 /** Everything in a person's record that has no field of its own, so that nothing in the file is hidden from the reader. */

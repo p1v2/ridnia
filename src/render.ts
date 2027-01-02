@@ -50,7 +50,7 @@ function coupleFacts(tree: Tree, a: string, b: string): Record<string, string> {
 
 export type Direction = 'ancestors' | 'descendants';
 
-/** Draw ancestors or descendants as indented text. */
+/** Draw ancestors or descendants as indented text. Where relatives married each other, somebody comes up twice; what is above them or below them is drawn once. */
 export function drawTree(tree: Tree, ref?: string, direction: Direction = 'ancestors', depth = 5): string {
   const root = tree.resolve(ref);
   const lines: string[] = [];
@@ -63,16 +63,22 @@ export function drawTree(tree: Tree, ref?: string, direction: Direction = 'ances
     if (direction === 'ancestors') return sex === 'm' ? 'father' : sex === 'f' ? 'mother' : 'parent';
     return sex === 'm' ? 'son' : sex === 'f' ? 'daughter' : 'child';
   };
+  const nextOf = (id: string) => (direction === 'ancestors' ? tree.parents(id) : tree.children(id));
+  /** On which level somebody was drawn. Only closer to the root is there more to show. */
+  const drawn = new Map([[root, 0]]);
   const walk = (id: string, indent: string, level: number, path: string[]) => {
-    const next = (direction === 'ancestors' ? tree.parents(id) : tree.children(id)).filter((x) => !path.includes(x));
+    const next = nextOf(id).filter((x) => !path.includes(x));
     if (next.length > 0 && level === depth) {
       lines.push(`${indent}└─ …`);
       return;
     }
     next.forEach((x, i) => {
       const last = i === next.length - 1;
+      const isDrawn = (drawn.get(x) ?? Infinity) <= level + 1 && nextOf(x).length > 0;
       const partners = direction === 'descendants' ? tree.partners(x).map((p) => tree.relative(p).name) : [];
-      lines.push(`${indent}${last ? '└─ ' : '├─ '}${role(x)}: ${describe(x)}${partners.length > 0 ? ` + ${partners.join(', ')}` : ''}`);
+      lines.push(`${indent}${last ? '└─ ' : '├─ '}${role(x)}: ${describe(x)}${partners.length > 0 ? ` + ${partners.join(', ')}` : ''}${isDrawn ? ' (see above)' : ''}`);
+      if (isDrawn) return;
+      drawn.set(x, level + 1);
       walk(x, indent + (last ? '   ' : '│  '), level + 1, [...path, x]);
     });
   };

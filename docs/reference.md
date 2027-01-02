@@ -14,7 +14,7 @@ Search the tree by name, place, year or words in notes. Without a query, lists e
 
 | Input | Type | Meaning |
 |---|---|---|
-| `query` | string |  |
+| `query` | text up to 500 characters |  |
 | `limit` | integer from 1 to 500 | Default: `50`. |
 
 ### `get_person`
@@ -23,7 +23,7 @@ Everything recorded about one person: facts, what they are to the user, parents,
 
 | Input | Type | Meaning |
 |---|---|---|
-| `person` | string | Who: an id, "me", or a name that fits one person. Default: `"me"`. |
+| `person` | text up to 300 characters | Who: an id, "me", or a name that fits one person. Default: `"me"`. |
 
 ### `show_tree`
 
@@ -31,7 +31,7 @@ Draw the ancestors or descendants of a person as text. *Reads only.*
 
 | Input | Type | Meaning |
 |---|---|---|
-| `person` | string | Whose tree: an id, "me", or a name that fits one person. Default: `"me"`. |
+| `person` | text up to 300 characters | Whose tree: an id, "me", or a name that fits one person. Default: `"me"`. |
 | `direction` | `ancestors`, `descendants` | Default: `"ancestors"`. |
 | `depth` | integer from 1 to 50 | Default: `5`. |
 
@@ -41,8 +41,8 @@ Tell what one person is to another, such as "second cousin once removed", and th
 
 | Input | Type | Meaning |
 |---|---|---|
-| `person` (required) | string | Who: an id, "me", or a name that fits one person. |
-| `of` | string | To whom: an id, "me", or a name that fits one person. Default: `"me"`. |
+| `person` (required) | text up to 300 characters | Who: an id, "me", or a name that fits one person. |
+| `of` | text up to 300 characters | To whom: an id, "me", or a name that fits one person. Default: `"me"`. |
 
 ### `add_person`
 
@@ -50,25 +50,25 @@ Add a relative by what they are to somebody already in the tree. Creates the peo
 
 | Input | Type | Meaning |
 |---|---|---|
-| `name` (required) | string | Name in the script the user wrote it in (do not transliterate), in the nominative case, with the surname between slashes: "Микола /Коваль/". A first name alone is fine. |
-| `relation` | string | What the new person is to "of": father, mother, son, daughter, brother, sister, husband, wife, grandfather, "maternal aunt", great-grandmother, or a path such as mother.brother.son. Use "self" to add the user, first of all. Leave out for somebody whose place is not known yet. |
-| `of` | string | Whose relative. Defaults to the user: an id, "me", or a name that fits one person. |
-| `coParent` | string | For a new son or daughter, the other parent: an id, "me", or a name that fits one person. |
+| `name` (required) | text up to 300 characters | Name in the script the user wrote it in (do not transliterate), in the nominative case, with the surname between slashes: "Микола /Коваль/". A first name alone is fine. |
+| `relation` | text up to 500 characters | What the new person is to "of": father, mother, son, daughter, brother, sister, husband, wife, grandfather, "maternal aunt", great-grandmother, or a path such as mother.brother.son. Use "self" to add the user, first of all. Leave out for somebody whose place is not known yet. |
+| `of` | text up to 300 characters | Whose relative. Defaults to the user: an id, "me", or a name that fits one person. |
+| `coParent` | text up to 300 characters | For a new son or daughter, the other parent: an id, "me", or a name that fits one person. |
 | `sex` | `m`, `f` | Only needed when the relation does not tell. |
-| `maiden` | string | Surname at birth, for somebody whose name is given with another surname. Only the surname. |
-| `born` | string | 1932, 1932-05, 1932-05-12, ~1932 (about), "before 1932", "after 1932", 1930..1935, or "julian 1890-05-12" for an old-style date |
-| `birthplace` | string |  |
-| `died` | string | Same formats as born, or "unknown" for somebody who died on a date nobody knows. |
-| `deathplace` | string |  |
-| `note` | string | Anything else worth keeping: stories, occupation, doubts. Added next to the notes already there. |
+| `maiden` | text up to 200 characters | Surname at birth, for somebody whose name is given with another surname. Only the surname. |
+| `born` | text up to 100 characters | 1932, 1932-05, 1932-05-12, ~1932 (about), "before 1932", "after 1932", 1930..1935, or "julian 1890-05-12" for an old-style date |
+| `birthplace` | text up to 500 characters |  |
+| `died` | text up to 100 characters | Same formats as born, or "unknown" for somebody who died on a date nobody knows. |
+| `deathplace` | text up to 500 characters |  |
+| `note` | text up to 100000 characters | Anything else worth keeping: stories, occupation, doubts. Added next to the notes already there. |
 | `source` | object | Where the facts in this call come from. Cited for the birth or death given in the call, or for the person if neither is. |
-| `source.title` (required) | string | What the source is called, such as "Метрична книга, с. Вереміївка, народження 1890" or "Розповідь тітки Ганни", or the id of one in the file, such as "S3". |
-| `source.author` | string |  |
-| `source.archive` | string | The archive, library or person who keeps it. |
-| `source.callNumber` | string | The archive reference: "ф. 127, оп. 1012, спр. 345". |
-| `source.page` | string | Where in it the fact stands: "арк. 12 зв., запис 7". |
-| `source.quote` | string | The words of the source, exactly as written. |
-| `source.url` | string | Address of the scan or page. |
+| `source.title` (required) | text up to 1000 characters | What the source is called, such as "Метрична книга, с. Вереміївка, народження 1890" or "Розповідь тітки Ганни", or the id of one in the file, such as "S3". |
+| `source.author` | text up to 500 characters |  |
+| `source.archive` | text up to 500 characters | The archive, library or person who keeps it. |
+| `source.callNumber` | text up to 500 characters | The archive reference: "ф. 127, оп. 1012, спр. 345". |
+| `source.page` | text up to 1000 characters | Where in it the fact stands: "арк. 12 зв., запис 7". |
+| `source.quote` | text up to 100000 characters | The words of the source, exactly as written. |
+| `source.url` | text up to 2000 characters | Address of the scan or page. |
 | `allowSameName` | boolean | Only after the user confirmed that this is a namesake and not the same person. |
 
 ### `update_person`
@@ -77,26 +77,26 @@ Change facts about a person. Fields left out stay as they are; an empty string c
 
 | Input | Type | Meaning |
 |---|---|---|
-| `person` (required) | string | Who: an id, "me", or a name that fits one person. |
-| `name` | string |  |
+| `person` (required) | text up to 300 characters | Who: an id, "me", or a name that fits one person. |
+| `name` | text up to 300 characters |  |
 | `sex` | `m`, `f` | Only needed when the relation does not tell. |
-| `maiden` | string | Surname at birth, for somebody whose name is given with another surname. Only the surname. |
-| `born` | string | 1932, 1932-05, 1932-05-12, ~1932 (about), "before 1932", "after 1932", 1930..1935, or "julian 1890-05-12" for an old-style date |
-| `birthplace` | string |  |
-| `died` | string | Same formats as born, or "unknown" for somebody who died on a date nobody knows. |
-| `deathplace` | string |  |
-| `note` | string | Anything else worth keeping: stories, occupation, doubts. Added next to the notes already there. |
+| `maiden` | text up to 200 characters | Surname at birth, for somebody whose name is given with another surname. Only the surname. |
+| `born` | text up to 100 characters | 1932, 1932-05, 1932-05-12, ~1932 (about), "before 1932", "after 1932", 1930..1935, or "julian 1890-05-12" for an old-style date |
+| `birthplace` | text up to 500 characters |  |
+| `died` | text up to 100 characters | Same formats as born, or "unknown" for somebody who died on a date nobody knows. |
+| `deathplace` | text up to 500 characters |  |
+| `note` | text up to 100000 characters | Anything else worth keeping: stories, occupation, doubts. Added next to the notes already there. |
 | `source` | object | Where the facts in this call come from. Cited for the birth or death given in the call, or for the person if neither is. |
-| `source.title` (required) | string | What the source is called, such as "Метрична книга, с. Вереміївка, народження 1890" or "Розповідь тітки Ганни", or the id of one in the file, such as "S3". |
-| `source.author` | string |  |
-| `source.archive` | string | The archive, library or person who keeps it. |
-| `source.callNumber` | string | The archive reference: "ф. 127, оп. 1012, спр. 345". |
-| `source.page` | string | Where in it the fact stands: "арк. 12 зв., запис 7". |
-| `source.quote` | string | The words of the source, exactly as written. |
-| `source.url` | string | Address of the scan or page. |
+| `source.title` (required) | text up to 1000 characters | What the source is called, such as "Метрична книга, с. Вереміївка, народження 1890" or "Розповідь тітки Ганни", or the id of one in the file, such as "S3". |
+| `source.author` | text up to 500 characters |  |
+| `source.archive` | text up to 500 characters | The archive, library or person who keeps it. |
+| `source.callNumber` | text up to 500 characters | The archive reference: "ф. 127, оп. 1012, спр. 345". |
+| `source.page` | text up to 1000 characters | Where in it the fact stands: "арк. 12 зв., запис 7". |
+| `source.quote` | text up to 100000 characters | The words of the source, exactly as written. |
+| `source.url` | text up to 2000 characters | Address of the scan or page. |
 | `editNote` | object | Replace an existing note, counted from 1 in the order get_person shows. An empty text deletes it. |
 | `editNote.number` (required) | integer from 1 |  |
-| `editNote.text` (required) | string |  |
+| `editNote.text` (required) | text up to 100000 characters |  |
 | `me` | `true` | Mark this person as the user. |
 
 ### `link_people`
@@ -105,10 +105,10 @@ Connect two people who are both already in the tree. *Changes the file.*
 
 | Input | Type | Meaning |
 |---|---|---|
-| `person` (required) | string | Who: an id, "me", or a name that fits one person. |
-| `relation` (required) | string | What "person" is to "of": father, mother, son, daughter, brother, sister, husband, wife, grandfather, "maternal aunt", great-grandmother, or a path such as mother.brother.son. |
-| `of` | string | To whom: an id, "me", or a name that fits one person. Default: `"me"`. |
-| `coParent` | string | When linking a child, the other parent: an id, "me", or a name that fits one person. |
+| `person` (required) | text up to 300 characters | Who: an id, "me", or a name that fits one person. |
+| `relation` (required) | text up to 500 characters | What "person" is to "of": father, mother, son, daughter, brother, sister, husband, wife, grandfather, "maternal aunt", great-grandmother, or a path such as mother.brother.son. |
+| `of` | text up to 300 characters | To whom: an id, "me", or a name that fits one person. Default: `"me"`. |
+| `coParent` | text up to 300 characters | When linking a child, the other parent: an id, "me", or a name that fits one person. |
 
 ### `unlink_people`
 
@@ -116,8 +116,8 @@ Remove a wrong parent, child or partner link between two people. Both stay in th
 
 | Input | Type | Meaning |
 |---|---|---|
-| `person` (required) | string | One: an id, "me", or a name that fits one person. |
-| `from` (required) | string | The other: an id, "me", or a name that fits one person. |
+| `person` (required) | text up to 300 characters | One: an id, "me", or a name that fits one person. |
+| `from` (required) | text up to 300 characters | The other: an id, "me", or a name that fits one person. |
 
 ### `remove_person`
 
@@ -125,7 +125,7 @@ Delete a person and all links to them. To correct a mistake in their facts, use 
 
 | Input | Type | Meaning |
 |---|---|---|
-| `person` (required) | string | Who: an id, "me", or a name that fits one person. |
+| `person` (required) | text up to 300 characters | Who: an id, "me", or a name that fits one person. |
 
 ### `find_sources`
 
@@ -133,7 +133,7 @@ List the sources described in the file, with the archive reference and how often
 
 | Input | Type | Meaning |
 |---|---|---|
-| `query` | string | Words from the title, author, archive or reference. |
+| `query` | text up to 500 characters | Words from the title, author, archive or reference. |
 
 ### `add_source`
 
@@ -141,17 +141,17 @@ Say where a fact that is already recorded comes from. A source with the same tit
 
 | Input | Type | Meaning |
 |---|---|---|
-| `person` (required) | string | Whose fact: an id, "me", or a name that fits one person. |
+| `person` (required) | text up to 300 characters | Whose fact: an id, "me", or a name that fits one person. |
 | `about` (required) | `birth`, `death`, `marriage`, `person` | The fact it supports; "person" for the person as a whole. |
 | `source` (required) | object |  |
-| `source.title` (required) | string | What the source is called, such as "Метрична книга, с. Вереміївка, народження 1890" or "Розповідь тітки Ганни", or the id of one in the file, such as "S3". |
-| `source.author` | string |  |
-| `source.archive` | string | The archive, library or person who keeps it. |
-| `source.callNumber` | string | The archive reference: "ф. 127, оп. 1012, спр. 345". |
-| `source.page` | string | Where in it the fact stands: "арк. 12 зв., запис 7". |
-| `source.quote` | string | The words of the source, exactly as written. |
-| `source.url` | string | Address of the scan or page. |
-| `partner` | string | For a marriage, the other one: an id, "me", or a name that fits one person. |
+| `source.title` (required) | text up to 1000 characters | What the source is called, such as "Метрична книга, с. Вереміївка, народження 1890" or "Розповідь тітки Ганни", or the id of one in the file, such as "S3". |
+| `source.author` | text up to 500 characters |  |
+| `source.archive` | text up to 500 characters | The archive, library or person who keeps it. |
+| `source.callNumber` | text up to 500 characters | The archive reference: "ф. 127, оп. 1012, спр. 345". |
+| `source.page` | text up to 1000 characters | Where in it the fact stands: "арк. 12 зв., запис 7". |
+| `source.quote` | text up to 100000 characters | The words of the source, exactly as written. |
+| `source.url` | text up to 2000 characters | Address of the scan or page. |
+| `partner` | text up to 300 characters | For a marriage, the other one: an id, "me", or a name that fits one person. |
 
 ### `remove_source`
 
@@ -159,10 +159,10 @@ Take a source away from one fact. The source itself stays in the file. *Changes 
 
 | Input | Type | Meaning |
 |---|---|---|
-| `person` (required) | string | Whose fact: an id, "me", or a name that fits one person. |
+| `person` (required) | text up to 300 characters | Whose fact: an id, "me", or a name that fits one person. |
 | `about` (required) | `birth`, `death`, `marriage`, `person` | The fact it supports; "person" for the person as a whole. |
-| `source` (required) | string | Id or title of the source. |
-| `partner` | string | For a marriage, the other one: an id, "me", or a name that fits one person. |
+| `source` (required) | text up to 1000 characters | Id or title of the source. |
+| `partner` | text up to 300 characters | For a marriage, the other one: an id, "me", or a name that fits one person. |
 
 ### `undo`
 

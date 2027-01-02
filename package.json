@@ -1,6 +1,6 @@
 {
   "name": "@p1v2/ridnia",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "description": "Edit your family tree by talking to an AI. MCP server, command line tool and TypeScript library for GEDCOM files, for Claude, ChatGPT, Cursor and others. Local, undoable, keeps details of living people private.",
   "license": "MIT",
   "author": {

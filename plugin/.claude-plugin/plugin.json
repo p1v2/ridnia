@@ -1,7 +1,7 @@
 {
   "name": "ridnia",
   "displayName": "Ridnia: family tree",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "description": "Edit your family tree (GEDCOM) by talking to Claude.",
   "author": {
     "name": "Vitalii Pavliuk",

@@ -77,6 +77,9 @@ export class Family {
     if (hash(this.bytes()) !== hash(before)) return this.change(apply);
     const after = tree.toString();
     if (before.length === 0 || after !== decodeGedcom(before)) {
+      if (!tree.equals(Tree.parse(after))) {
+        throw new RidniaError('Nothing was changed, because the file would not read back the same. This is a mistake in Ridnia; please report it at https://github.com/p1v2/ridnia/issues.');
+      }
       this.keep(before, { next: hash(after), mcp: this.mcp, undone: false });
       this.write(after);
     }

@@ -1,5 +1,19 @@
 # Changes
 
+## 0.5.2
+
+- **One call could crash `ridnia serve`.** A relation such as "great-great-…-grandfather" with thirty steps used up the memory. Now a
+  relation has at most 30 steps, and if it can mean more than 20 places, Ridnia asks for a path. Long runs of spaces and trees in which
+  relatives married each other do not keep it busy any more. ([#3](https://github.com/p1v2/ridnia/issues/3))
+- **Text pasted from a web page or an editor could break a record.** The line separators U+2028 and U+2029 moved a note into the line
+  before it. Now they are ordinary line breaks in what you add, and stay as they are in files from other programs. Notes that an earlier
+  version wrote this way are read correctly again, unless the line before them was changed since.
+  ([#4](https://github.com/p1v2/ridnia/issues/4))
+- Before saving, the new file is read back and compared. If anything differs, nothing is saved.
+- `show_tree` draws everybody's family once. Where somebody comes up again, it says "(see above)".
+- The same place is offered only once when a relation can mean several.
+- Texts that an AI sends have a limit: 100,000 characters for a note, less for other fields.
+
 ## 0.5.1
 
 - The README starts with what Ridnia is, lists all tools and shows more of the command line and the library.

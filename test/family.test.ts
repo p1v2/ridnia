@@ -3,7 +3,7 @@ import { appendFileSync, chmodSync, existsSync, mkdtempSync, readdirSync, readFi
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
-import { Family } from '../dist/index.js';
+import { Family, type Tree } from '../dist/index.js';
 
 const fresh = () => new Family(join(mkdtempSync(join(tmpdir(), 'ridnia-')), 'family.ged'));
 
@@ -160,4 +160,16 @@ test('an old problem does not stop other changes, even under a new name', () => 
   writeFileSync(f.file, '0 HEAD\n0 @I1@ INDI\n1 SEX M\n1 FAMC @F1@\n1 FAMS @F1@\n0 @I2@ INDI\n1 NAME B\n1 FAMC @F1@\n0 @F1@ FAM\n1 HUSB @I1@\n1 CHIL @I1@\n1 CHIL @I2@\n0 TRLR\n');
   f.change((t) => t.update('I1', { name: 'Петро' }));
   assert.match(readFileSync(f.file, 'utf8'), /1 NAME Петро/);
+});
+
+test('what would not read back the same is not saved', () => {
+  const f = fresh();
+  f.change((t) => t.add({ name: 'Я', relation: 'self' }));
+  const before = readFileSync(f.file, 'utf8');
+  const broken = (t: Tree) => {
+    const text = t.toString();
+    t.toString = () => text.replace('1 NAME Я', '1 NAME Хтось');
+  };
+  assert.throws(() => f.change(broken), /would not read back the same/);
+  assert.equal(readFileSync(f.file, 'utf8'), before);
 });
