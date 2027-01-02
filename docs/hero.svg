@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 540" role="img" aria-labelledby="t d" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
+  <title id="t">Ridnia: say who somebody is, and they are in your family tree</title>
+  <desc id="d">A chat on the left: "Add my grandfather Mykola Koval, born 1932, my father's father." On the right, the tree in family.ged, where Mykola Koval is now the father of Petro Koval, the father of Taras Koval.</desc>
+  <rect width="1200" height="540" rx="20" fill="#f6f5f1"/>
+  <!-- the chat -->
+  <g font-size="23" fill="#1d2320">
+    <rect x="48" y="64" width="452" height="116" rx="20" fill="#2f6b4a"/>
+    <g fill="#ffffff"><text x="76" y="111">Add my grandfather Mykola Koval,</text><text x="76" y="145">born 1932, my father’s father.</text></g>
+    <rect x="48" y="208" width="452" height="116" rx="20" fill="#ffffff" stroke="#d9d8d0" stroke-width="2"/>
+    <text x="76" y="255">Added. Do you know what your</text><text x="76" y="289">grandmother’s name was?</text>
+    <rect x="48" y="352" width="452" height="82" rx="20" fill="#2f6b4a"/>
+    <text x="76" y="401" fill="#ffffff">Hanna Lys, born in 1935.</text>
+  </g>
+  <text x="48" y="490" font-size="19" fill="#5b655f">You talk to Claude, ChatGPT or another AI</text>
+  <path d="M528 249h46m-15-15 15 15-15 15" fill="none" stroke="#2f6b4a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- the tree -->
+  <g fill="none" stroke="#a9b3ac" stroke-width="3"><path d="M706 150v20q0 12 12 12h208q12 0 12-12v-20M822 182v24"/><path d="M822 292v20q0 12 12 12h208q12 0 12-12v-20M938 324v24"/></g>
+  <g font-size="21" text-anchor="middle">
+    <g fill="#e3efe7" stroke="#2f6b4a" stroke-width="3"><rect x="604" y="64" width="204" height="86" rx="14"/><rect x="836" y="64" width="204" height="86" rx="14"/></g>
+    <g fill="#ffffff" stroke="#d9d8d0" stroke-width="2"><rect x="720" y="206" width="204" height="86" rx="14"/><rect x="952" y="206" width="204" height="86" rx="14"/><rect x="836" y="348" width="204" height="86" rx="14"/></g>
+    <g fill="#1d2320" font-weight="600"><text x="706" y="101">Mykola Koval</text><text x="938" y="101">Hanna Lys</text><text x="822" y="243">Petro Koval</text><text x="1054" y="243">Olena Koval</text><text x="938" y="385">Taras Koval</text></g>
+    <g fill="#5b655f" font-size="18"><text x="706" y="130">born 1932</text><text x="938" y="130">born 1935</text><text x="822" y="272">your father</text><text x="1054" y="272">your mother</text><text x="938" y="414">you</text></g>
+  </g>
+  <text x="604" y="490" font-size="19" fill="#5b655f">Ridnia puts them in the right place of family.ged</text>
+</svg>
