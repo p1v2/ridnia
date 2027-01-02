@@ -1,7 +1,7 @@
 {
   "name": "@p1v2/ridnia",
-  "version": "0.5.0",
-  "description": "Edit your family tree (GEDCOM) by talking to an AI. MCP server, CLI and library.",
+  "version": "0.5.1",
+  "description": "Edit your family tree by talking to an AI. MCP server, command line tool and TypeScript library for GEDCOM files, for Claude, ChatGPT, Cursor and others. Local, undoable, keeps details of living people private.",
   "license": "MIT",
   "author": {
     "name": "Vitalii Pavliuk",
@@ -15,9 +15,16 @@
   "keywords": [
     "genealogy",
     "family-tree",
-    "mcp",
+    "family-history",
+    "ancestry",
     "gedcom",
+    "mcp",
+    "mcp-server",
+    "model-context-protocol",
     "ai",
+    "llm",
+    "claude",
+    "chatgpt",
     "cli"
   ],
   "bin": {
@@ -32,7 +39,10 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "docs/reference.md",
+    "CHANGELOG.md",
+    "llms.txt"
   ],
   "publishConfig": {
     "access": "public"
@@ -44,6 +54,7 @@
     "build": "node -e \"fs.rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json",
     "typecheck": "npm run build && tsc --noEmit",
     "test": "npm run build && node --test test/*.test.ts",
+    "docs": "npm run build && node scripts/docs.mjs",
     "mcpb": "npm run build && node scripts/release.mjs mcpb",
     "version": "node scripts/release.mjs sync && git add -A",
     "prepublishOnly": "npm test"

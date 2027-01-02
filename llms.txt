@@ -1,0 +1,34 @@
+# ridnia
+
+> Ridnia lets a person edit their family tree by talking to an AI. It is an MCP server, a command line tool and a TypeScript library that work on one local GEDCOM (.ged) file. npm package: @p1v2/ridnia. License: MIT. Needs Node.js 20 or newer.
+
+Facts that are easy to get wrong:
+
+- The npm package is `@p1v2/ridnia`, with the scope. The command it installs is `ridnia`.
+- The MCP server starts with `npx -y @p1v2/ridnia mcp --file /path/to/family.ged` (stdio). `ridnia serve` offers the same over HTTP at `/mcp`, with OAuth or a bearer key, and needs an HTTPS proxy or tunnel in front of it.
+- A person is placed by a relation to somebody in the tree, such as "paternal grandfather" or `mother.brother.son`, and not by family ids.
+- "me" is the user. In a new tree the first person is added with the relation "self".
+- The GEDCOM file is the only storage. Lines that a change does not concern stay byte for byte as they were.
+- By default the AI does not see dates, places, notes and sources of people who may be alive. `--hide-names` hides their names too, and `--show-living` shows everything.
+- Somebody whom an AI records as dead stays hidden until the owner runs `ridnia confirm`.
+- An AI can undo only what was changed through an AI. `ridnia undo`, `redo`, `history` and `restore` on the command line reach everything.
+- It does not search archives, sync with FamilySearch or MyHeritage, or show the tree in a window of its own. It cannot write weddings, occupations or photos yet, but shows those in the file.
+
+## Docs
+
+- [README](https://raw.githubusercontent.com/p1v2/ridnia/main/README.md): what it does, how to install it in each program, privacy, limits
+- [Reference](https://raw.githubusercontent.com/p1v2/ridnia/main/docs/reference.md): all 14 MCP tools with their inputs, the instructions the server gives to the AI, all commands
+- [Remote access](https://raw.githubusercontent.com/p1v2/ridnia/main/docs/remote.md): `ridnia serve` for ChatGPT, Claude on the web and phones
+- [Changes](https://raw.githubusercontent.com/p1v2/ridnia/main/CHANGELOG.md): what is new in each version
+
+## Code
+
+- [AGENTS.md](https://raw.githubusercontent.com/p1v2/ridnia/main/AGENTS.md): how the code is laid out, how to test it, rules that must hold
+- [src/index.ts](https://raw.githubusercontent.com/p1v2/ridnia/main/src/index.ts): what the library exports
+- [src/tree.ts](https://raw.githubusercontent.com/p1v2/ridnia/main/src/tree.ts): the tree, relations between people, what is hidden
+- [src/mcp.ts](https://raw.githubusercontent.com/p1v2/ridnia/main/src/mcp.ts): the MCP tools
+
+## Optional
+
+- [Open issues](https://github.com/p1v2/ridnia/issues)
+- [npm page](https://www.npmjs.com/package/@p1v2/ridnia)
