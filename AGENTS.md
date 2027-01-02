@@ -48,8 +48,8 @@ after changing a tool, its description or `--help`. `npm run mcpb` packs the bun
 
 ## Releases
 
-**Merging a new version into `main` publishes it to npm at once**, and makes the tag and the release. So change the version only in a pull
-request for a release:
+**Merging a new version into `main` publishes it to npm at once**, makes the tag and the release, and lists it in the MCP Registry. So
+change the version only in a pull request for a release:
 
 ```bash
 npm version 0.6.0 --no-git-tag-version
