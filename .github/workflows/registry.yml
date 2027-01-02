@@ -1,0 +1,39 @@
+# Lists the version in server.json in the MCP Registry, https://registry.modelcontextprotocol.io, as soon as it is on npm.
+# The registry trusts this repository for names that start with io.github.p1v2/, so there is no token.
+name: MCP Registry
+on:
+  push:
+    branches: [main]
+permissions: {}
+concurrency: registry
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - id: version
+        run: |
+          version=$(jq -r .version server.json)
+          status=$(curl -s --retry 3 -o /dev/null -w '%{http_code}' "https://registry.modelcontextprotocol.io/v0.1/servers/io.github.p1v2%2Fridnia/versions/$version")
+          case $status in
+            200) echo "$version is listed already" ;;
+            404) echo "new=$version" >> "$GITHUB_OUTPUT" ;;
+            *) echo "The registry answered $status"; exit 1 ;;
+          esac
+      - if: steps.version.outputs.new != ''
+        env:
+          PUBLISHER: https://github.com/modelcontextprotocol/registry/releases/download/v1.8.69/mcp-publisher_linux_amd64.tar.gz
+          SHA256: f750aaa8036cc1073286149f22e1d45a11bbc06b6854b64486d812d24e4217be
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/publisher.tar.gz" "$PUBLISHER"
+          echo "$SHA256  $RUNNER_TEMP/publisher.tar.gz" | sha256sum --check
+          tar xzf "$RUNNER_TEMP/publisher.tar.gz" -C "$RUNNER_TEMP" mcp-publisher
+          "$RUNNER_TEMP/mcp-publisher" wait-for-npm --timeout=20m server.json
+          "$RUNNER_TEMP/mcp-publisher" login github-oidc
+          "$RUNNER_TEMP/mcp-publisher" publish
